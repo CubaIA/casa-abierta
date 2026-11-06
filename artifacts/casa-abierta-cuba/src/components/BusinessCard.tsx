@@ -137,14 +137,14 @@ export function BusinessCard({
           <MapPin size={12} aria-hidden className="shrink-0" />
           {business.municipality}, {business.province}
         </p>
-        <p className="mt-1 flex items-center gap-1 truncate text-sm text-tinta/75">
+        <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-tinta/75">
           {price ? (
             <>
               <span className="font-semibold text-tinta">{price}</span>
               {unit ? <span>{unit}</span> : null}
             </>
           ) : (
-            <span>Consultar precio</span>
+            <span>Precio a confirmar con el anfitrión</span>
           )}
           <span aria-hidden className="text-tinta/40">
             ·
