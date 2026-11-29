@@ -464,13 +464,13 @@ export default function BusinessDetail() {
             Sin fotos disponibles
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-4">
+          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
             {miniaturas.map((url, i) => (
               <button
                 key={`${business.id}-${i}-${url}`}
                 type="button"
                 onClick={() => abrirGaleriaEn(i)}
-                className={`group relative overflow-hidden rounded-xl bg-azul-700 border border-arena-2 disabled:opacity-50 ${i === 0 ? 'ring-2 ring-azul ring-offset-2' : ''}`}
+                className={`group relative aspect-[4/3] w-40 shrink-0 snap-start overflow-hidden rounded-xl bg-azul-700 border border-arena-2 disabled:opacity-50 sm:w-48 ${i === 0 ? 'ring-2 ring-azul ring-offset-2' : ''}`}
                 aria-label={`Ver foto ${i + 1}`}
               >
                 {url ? (
@@ -479,7 +479,7 @@ export default function BusinessDetail() {
                     alt={`Foto ${i + 1} de ${business.name}`}
                     loading={i === 0 ? 'eager' : 'lazy'}
                     decoding="async"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
                     onError={(e) => {
                       const el = e.currentTarget as HTMLImageElement;
                       /* Si el plan no permite transformar, usa la original. */
@@ -507,7 +507,7 @@ export default function BusinessDetail() {
               <button
                 type="button"
                 onClick={() => abrirGaleriaEn(miniaturas.length)}
-                className="flex h-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-arena-2 bg-white/60 text-center text-sm text-tinta/60 transition hover:bg-white hover:border-arena"
+                className="flex aspect-[4/3] w-40 shrink-0 snap-start flex-col items-center justify-center rounded-xl border-2 border-dashed border-arena-2 bg-white/60 text-center text-sm text-tinta/60 transition hover:bg-white hover:border-arena sm:w-48"
                 aria-label={`Ver resto de fotos (${fotosValidas.length - miniaturas.length} más)`}
               >
                 {fotosValidas.length - miniaturas.length} más

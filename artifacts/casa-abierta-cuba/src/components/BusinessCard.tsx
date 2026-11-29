@@ -82,6 +82,7 @@ export function BusinessCard({
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              style={{ objectFit: 'cover', objectPosition: 'center 40%' }}
               onError={(e) => {
                 if (photo && photoSrc !== photo && !transformFallida) {
                   setTransformFallida(true);
