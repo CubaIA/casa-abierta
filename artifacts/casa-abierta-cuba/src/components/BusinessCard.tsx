@@ -48,7 +48,7 @@ export function BusinessCard({
   useEffect(() => {
     setTransformFallida(false);
   }, [photo]);
-  const photoSrc = photo ? (transformFallida ? photo : photoTransform(photo, 400, 70)) : null;
+  const photoSrc = photo ? (transformFallida ? photo : photoTransform(photo, 640, 70)) : null;
   const price = formatPrice(business);
   const unit = priceUnit(business);
   const rating = typeof business.rating === 'number' ? business.rating : null;
@@ -72,8 +72,9 @@ export function BusinessCard({
         featured ? 'rounded-[1.15rem] border-2 border-yellow-500 p-1.5' : ''
       } ${className}`}
     >
-      {/* Imagen cuadrada con bordes redondeados */}
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-azul-700">
+      {/* Imagen 4:3 con bordes redondeados: el contenedor manda la proporción
+          y la foto solo se recorta (cover), nunca se estira ni se amplía. */}
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-azul-700">
         <Link href={href} aria-label={`Ver ${business.name}`} className="absolute inset-0 block">
           {photoSrc ? (
             <img
@@ -81,8 +82,8 @@ export function BusinessCard({
               alt={`Foto de ${business.name}`}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              style={{ objectFit: 'cover', objectPosition: 'center 40%' }}
+              className="h-full w-full object-cover"
+              style={{ objectFit: 'cover', objectPosition: 'center' }}
               onError={(e) => {
                 if (photo && photoSrc !== photo && !transformFallida) {
                   setTransformFallida(true);

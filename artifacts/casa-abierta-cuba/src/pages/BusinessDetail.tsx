@@ -475,11 +475,11 @@ export default function BusinessDetail() {
               >
                 {url ? (
                   <img
-                    src={photoTransform(url, 300, 70)}
+                    src={photoTransform(url, 480, 70)}
                     alt={`Foto ${i + 1} de ${business.name}`}
                     loading={i === 0 ? 'eager' : 'lazy'}
                     decoding="async"
-                    className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
+                    className="h-full w-full object-cover object-center"
                     onError={(e) => {
                       const el = e.currentTarget as HTMLImageElement;
                       /* Si el plan no permite transformar, usa la original. */
