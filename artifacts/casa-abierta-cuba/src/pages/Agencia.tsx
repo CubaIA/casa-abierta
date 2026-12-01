@@ -144,7 +144,7 @@ export default function Agencia() {
           <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-tinta/60">
             <Clock size={14} aria-hidden /> Pendientes
           </p>
-          <p className="mt-1 text-3xl font-extrabold text-dorado">{pendientes}</p>
+          <p className="mt-1 text-3xl font-extrabold text-azul">{pendientes}</p>
         </div>
         <div className="panel !p-4">
           <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-tinta/60">

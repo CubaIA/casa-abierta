@@ -170,7 +170,7 @@ export default function ChatIA() {
     <div className="page-shell max-w-3xl">
       <p className="section-kicker">Asistente</p>
       <h1 className="text-3xl font-extrabold text-azul inline-flex items-center gap-2">
-        <Sparkles className="text-dorado" size={26} /> Asistente IA de Casa Abierta
+        <Sparkles className="text-azul" size={26} /> Asistente IA de Casa Abierta
       </h1>
       <p className="mt-2 text-tinta/70">
         Pregúntale sobre destinos, cultura y logística de tu viaje. Funciona con el modelo gratuito

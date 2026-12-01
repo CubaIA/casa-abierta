@@ -549,7 +549,7 @@ export default function BusinessDetail() {
               }}
             />
           ) : (
-            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-azul to-azul-700 text-white/70">
+            <div className="grid h-full w-full place-items-center bg-superficie text-azul/45">
               <ImageOff size={44} aria-hidden />
             </div>
           )}

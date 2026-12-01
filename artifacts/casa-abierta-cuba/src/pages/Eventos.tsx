@@ -111,14 +111,14 @@ export default function Eventos() {
           ))}
         </div>
 
-        <div className="mt-10 rounded-3xl bg-azul p-6 text-center sm:p-10">
-          <p className="text-lg font-bold text-white sm:text-xl">¿Listo para vivir la cultura cubana?</p>
-          <p className="mt-1 text-sm text-white/75">
+        <div className="mt-10 rounded-3xl border border-borde bg-superficie p-6 text-center sm:p-10">
+          <p className="text-lg font-bold text-azul sm:text-xl">¿Listo para vivir la cultura cubana?</p>
+          <p className="mt-1 text-sm text-texto-suave">
             Encuentra anfitriones verificados cerca de cada evento.
           </p>
           <Link
             href="/"
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-8 py-4 text-base font-extrabold text-azul shadow-lg transition hover:bg-arena sm:w-auto"
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-terracota-600 px-8 py-4 text-base font-extrabold text-white shadow-md transition hover:bg-terracota-700 sm:w-auto"
           >
             Encuentra tu alojamiento en Cuba
             <ArrowRight size={18} aria-hidden />

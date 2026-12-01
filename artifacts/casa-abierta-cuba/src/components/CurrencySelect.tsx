@@ -13,7 +13,7 @@ export function CurrencySelect({ value, onChange }: { value?: string; onChange: 
   return (
     <select
       aria-label="Moneda"
-      className="rounded-full bg-white/10 px-2 py-1 text-sm font-semibold text-white hover:bg-white/20"
+      className="rounded-full bg-arena px-2 py-1 text-sm font-semibold text-azul hover:bg-borde"
       value={current}
       onChange={(e) => {
         setCurrent(e.target.value);

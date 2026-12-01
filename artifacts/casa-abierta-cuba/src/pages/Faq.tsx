@@ -85,7 +85,7 @@ export default function Faq() {
               <span>{item.pregunta}</span>
               <span
                 aria-hidden
-                className="shrink-0 text-xl leading-none text-dorado transition-transform group-open:rotate-45"
+                className="shrink-0 text-xl leading-none text-azul transition-transform group-open:rotate-45"
               >
                 +
               </span>
@@ -101,7 +101,7 @@ export default function Faq() {
 
       <aside className="mt-8 rounded-2xl border border-dorado/60 bg-crema/60 p-5">
         <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-azul">
-          <Sun size={18} aria-hidden className="text-dorado" /> Antes de reservar en Cuba
+          <Sun size={18} aria-hidden className="text-azul" /> Antes de reservar en Cuba
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-tinta/80">
           Pregunta siempre por el respaldo eléctrico, el agua y la conexión a internet, y acuerda por escrito el precio

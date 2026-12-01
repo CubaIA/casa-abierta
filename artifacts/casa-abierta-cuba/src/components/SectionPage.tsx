@@ -32,7 +32,7 @@ export function SectionPage({ section, count = null, children }: SectionPageProp
         path={section.path}
         image={section.image ?? null}
       />
-      <header className={`relative isolate overflow-hidden text-white ${section.image ? 'bg-azul-700' : 'bg-azul'}`}>
+      <header className="relative isolate overflow-hidden border-b border-borde bg-white text-tinta">
         {section.image && (
           <>
             <div
@@ -40,43 +40,43 @@ export function SectionPage({ section, count = null, children }: SectionPageProp
               className="absolute inset-0 -z-10 bg-cover bg-center"
               style={{ backgroundImage: `url('${section.image}')` }}
             />
-            <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-white/80" />
             <div
               aria-hidden
-              className="absolute inset-0 -z-10 bg-gradient-to-b from-azul-700/85 via-azul-700/45 to-azul-700/95"
+              className="absolute inset-0 -z-10 bg-gradient-to-b from-white/92 via-white/78 to-white/96"
             />
           </>
         )}
 
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:pb-12 sm:pt-10">
-          <nav aria-label="Ruta" className="flex items-center gap-1 text-xs font-semibold text-azul-200">
-            <Link href="/" className="rounded transition hover:text-white">
+          <nav aria-label="Ruta" className="flex items-center gap-1 text-xs font-semibold text-texto-suave">
+            <Link href="/" className="rounded transition hover:text-azul">
               Inicio
             </Link>
             <ChevronRight size={13} aria-hidden />
-            <span className="text-white" aria-current="page">
+            <span className="text-azul" aria-current="page">
               {section.title}
             </span>
           </nav>
 
           <div className="mt-5 flex items-start gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15 ring-1 ring-white/30">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-azul/10 text-azul ring-1 ring-azul/20">
               <Icon size={22} aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-dorado">
+              <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-azul">
                 {section.kicker}
               </p>
-              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
+              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-azul sm:text-4xl lg:text-5xl">
                 {section.title}
               </h1>
             </div>
           </div>
 
-          <p className="mt-3 max-w-2xl text-sm text-white/85 sm:text-base">{section.subtitle}</p>
+          <p className="mt-3 max-w-2xl text-sm text-texto-suave sm:text-base">{section.subtitle}</p>
 
           {count !== null && (
-            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-dorado">
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-azul">
               {sectionCountLabel(count)}
             </p>
           )}

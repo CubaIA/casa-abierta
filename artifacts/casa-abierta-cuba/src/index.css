@@ -1,19 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  /* Paleta oficial Casa Abierta Cuba */
+  /* Paleta oficial Casa Abierta Cuba — tema claro.
+     Los colores viven solo aquí: cualquier clase bg-*, text-* o border-*
+     del sitio toma estos valores, sin duplicar hex en los componentes. */
+  --color-fondo: #FFFFFF;
+  --color-superficie: #F7F8FA;
+  --color-borde: #E5E7EB;
+  --color-texto: #1A1A1A;
+  --color-texto-suave: #5B6470;
   --color-terracota: #C75B39;
   --color-terracota-500: #C75B39;
   --color-terracota-600: #B04C30;
   --color-terracota-700: #8F3D26;
-  --color-arena: #F2D5A3;
-  --color-arena-2: #E8C88F;
-  --color-azul: #143B63;
-  --color-brand-blue: #143B63;
-  --color-azul-200: #C7DCE8;
-  --color-azul-300: #93BFD1;
-  --color-azul-600: #1B5384;
-  --color-azul-700: #0F2B4C;
+  /* Antes beige: ahora superficie y borde claros del tema. */
+  --color-arena: #F7F8FA;
+  --color-arena-2: #E5E7EB;
+  --color-azul: #14386A;
+  --color-brand-blue: #14386A;
+  --color-azul-200: #C9D9EC;
+  --color-azul-300: #A7C0DE;
+  --color-azul-600: #1B4C86;
+  --color-azul-700: #102E56;
   --color-turquesa: #4FB3C9;
   --color-turquesa-500: #4FB3C9;
   --color-dorado: #D4A574;
@@ -21,8 +29,9 @@
   --color-verde-500: #3A7D5C;
   --color-verde-600: #2F684A;
   --color-verde-700: #245339;
-  --color-crema: #f6ead8;
-  --color-tinta: #1c2321;
+  /* El fondo general del sitio es blanco; `crema` se mantiene como alias. */
+  --color-crema: #FFFFFF;
+  --color-tinta: #1A1A1A;
 }
 
 @layer base {
@@ -31,8 +40,8 @@
   }
   body {
     margin: 0;
-    background: var(--color-crema);
-    color: var(--color-tinta);
+    background: var(--color-fondo);
+    color: var(--color-texto);
     font-family: 'Poppins', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -59,7 +68,7 @@
   letter-spacing: 0.18em;
   font-size: 0.72rem;
   font-weight: 800;
-  color: var(--color-terracota-600);
+  color: var(--color-azul);
   margin-bottom: 0.6rem;
 }
 
@@ -77,12 +86,12 @@
 .editorial-page h2 {
   font-size: clamp(1.25rem, 3vw, 1.7rem);
   margin: 0 0 0.6rem;
-  color: var(--color-azul-700);
+  color: var(--color-azul);
   font-weight: 750;
 }
 .editorial-lead {
   font-size: clamp(1.05rem, 2.4vw, 1.3rem);
-  color: var(--color-verde-700);
+  color: var(--color-texto-suave);
   max-width: 46rem;
   margin: 0 0 2rem;
 }
@@ -96,28 +105,29 @@
 .legal-sections p,
 .editorial-pillars p,
 .editorial-cta p {
-  color: #3d4a45;
+  color: var(--color-texto-suave);
 }
 .editorial-story section p {
   margin: 0 0 1rem;
 }
 .creator-card {
-  background: linear-gradient(160deg, var(--color-azul) 0%, var(--color-azul-700) 100%);
-  color: #f1ede4;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  border: 1px solid var(--color-borde);
   border-radius: 1.25rem;
   padding: 1.75rem;
   align-self: start;
-  box-shadow: 0 18px 40px rgba(27, 94, 122, 0.25);
+  box-shadow: 0 10px 28px rgba(20, 56, 106, 0.08);
 }
 .creator-card .section-kicker {
-  color: var(--color-dorado);
+  color: var(--color-azul);
 }
 .creator-card h2 {
-  color: #ffffff;
+  color: var(--color-azul);
   font-size: 1.35rem;
 }
 .creator-card p {
-  color: #d6e2ec;
+  color: var(--color-texto-suave);
 }
 .creator-seal {
   display: inline-grid;
@@ -125,8 +135,8 @@
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: var(--color-dorado);
-  color: var(--color-azul-700);
+  background: var(--color-azul);
+  color: #ffffff;
   font-weight: 900;
   margin-bottom: 0.9rem;
 }
@@ -137,8 +147,8 @@
   margin: 2.5rem 0;
 }
 .editorial-pillars section {
-  background: #ffffff;
-  border: 1px solid var(--color-arena-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 1.1rem;
   padding: 1.4rem;
 }
@@ -183,8 +193,9 @@
 }
 .legal-note {
   font-size: 0.88rem;
-  color: #6b7671;
-  background: var(--color-arena);
+  color: var(--color-texto-suave);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 0.9rem;
   padding: 1rem;
   margin-top: 2rem;
@@ -196,7 +207,7 @@
   align-items: center;
   gap: 0.5rem;
   background: var(--color-terracota-600);
-  color: #fff;
+  color: #ffffff;
   font-weight: 700;
   border-radius: 999px;
   padding: 0.8rem 1.5rem;
@@ -219,7 +230,7 @@
   align-items: center;
   gap: 0.5rem;
   background: var(--color-azul);
-  color: #fff;
+  color: #ffffff;
   font-weight: 700;
   border-radius: 999px;
   padding: 0.8rem 1.5rem;
@@ -252,7 +263,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--color-terracota-600);
+  color: var(--color-azul);
   font-weight: 700;
   text-decoration: none;
 }
@@ -272,7 +283,7 @@
 }
 .field-input {
   width: 100%;
-  border: 1.5px solid var(--color-arena-2);
+  border: 1.5px solid var(--color-borde);
   background: #fff;
   color: var(--color-tinta);
   border-radius: 0.7rem;
@@ -285,7 +296,7 @@
 }
 .field-hint {
   font-size: 0.8rem;
-  color: #6b7671;
+  color: var(--color-texto-suave);
   margin-top: 0.3rem;
 }
 .form-error {
@@ -309,8 +320,8 @@
 
 /* ---------- Tarjetas de negocio ---------- */
 .business-card {
-  background: #fff;
-  border: 1px solid var(--color-arena-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 1.15rem;
   overflow: hidden;
   display: flex;
@@ -347,7 +358,7 @@
   padding: 0.22rem 0.65rem;
   letter-spacing: 0.02em;
 }
-.badge-neutral { background: var(--color-arena); color: #6b5a36; }
+.badge-neutral { background: var(--color-superficie); color: var(--color-texto-suave); }
 .badge-blue { background: var(--color-azul-200); color: var(--color-azul-700); }
 .badge-green { background: #e2f3ec; color: var(--color-verde-700); }
 .badge-red { background: #fbeae7; color: var(--color-terracota-700); }
@@ -355,8 +366,8 @@
 
 /* ---------- Paneles ---------- */
 .panel {
-  background: #fff;
-  border: 1px solid var(--color-arena-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 1.15rem;
   padding: 1.5rem;
 }
@@ -366,7 +377,7 @@
   border-radius: 1rem;
   padding: 2rem 1.25rem;
   text-align: center;
-  color: #6b7671;
+  color: var(--color-texto-suave);
   grid-column: 1 / -1;
 }
 
@@ -394,7 +405,7 @@
 /* La foto de Varadero cubre toda la pantalla y se funde por arriba con el
    azul marino de la cabecera y por abajo con el crema de la página. */
 .home-wallpaper {
-  background-color: #e7f1f7;
+  background-color: #ffffff;
 }
 .home-wallpaper__photo {
   position: absolute;
@@ -404,42 +415,48 @@
   object-fit: cover;
   object-position: 50% 46%;
 }
-/* Solo una franja corta de azul marino para que la foto empalme con la
-   cabecera; el resto del cielo se queda luminoso. */
+/* La cabecera es blanca: la foto se funde con blanco por arriba para que
+   no quede ninguna franja azul oscura. */
 .home-wallpaper__blend-top {
   background: linear-gradient(
     180deg,
-    #143b63 0%,
-    rgba(20, 59, 99, 0.5) 2.5%,
-    rgba(20, 59, 99, 0.16) 6%,
-    rgba(20, 59, 99, 0.04) 10%,
-    rgba(20, 59, 99, 0) 15%
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.86) 3%,
+    rgba(255, 255, 255, 0.45) 7%,
+    rgba(255, 255, 255, 0.12) 11%,
+    rgba(255, 255, 255, 0) 16%
   );
 }
-/* Velo claro y suave: aclara la foto (nunca la oscurece) y da un fondo
-   parejo al texto azul oscuro, sobre todo donde la foto tiene el mar. */
+/* Velo claro y suave: aclara la foto (nunca la oscurece) y, sobre todo,
+   deja una capa blanca semitransparente detrás del bloque de texto para
+   que el titular y los párrafos se lean siempre. */
 .home-wallpaper__scrim {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.52) 0%,
-    rgba(255, 255, 255, 0.64) 10%,
-    rgba(255, 255, 255, 0.64) 22%,
-    rgba(255, 255, 255, 0.6) 38%,
-    rgba(255, 255, 255, 0.54) 55%,
-    rgba(255, 255, 255, 0.44) 72%,
-    rgba(255, 255, 255, 0.3) 88%,
-    rgba(246, 240, 230, 0.2) 100%
-  );
+  background:
+    radial-gradient(
+      120% 72% at 18% 36%,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0.74) 42%,
+      rgba(255, 255, 255, 0.34) 68%,
+      rgba(255, 255, 255, 0) 84%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0.56) 22%,
+      rgba(255, 255, 255, 0.46) 55%,
+      rgba(255, 255, 255, 0.26) 78%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
 }
-/* Arena de la foto fundida con el crema de la página (sin corte). */
+/* La arena de la foto se funde con el blanco de la página (sin corte). */
 .home-wallpaper__blend-bottom {
   background: linear-gradient(
     0deg,
-    var(--color-crema) 0%,
-    rgba(246, 234, 216, 0.94) 16%,
-    rgba(246, 234, 216, 0.62) 48%,
-    rgba(246, 234, 216, 0.1) 60%,
-    rgba(246, 234, 216, 0) 100%
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.94) 16%,
+    rgba(255, 255, 255, 0.62) 48%,
+    rgba(255, 255, 255, 0.1) 60%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
 /* Texto flotante: halo claro y tenue para que el azul oscuro se lea sobre

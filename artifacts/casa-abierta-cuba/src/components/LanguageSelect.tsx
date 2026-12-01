@@ -25,7 +25,7 @@ export function LanguageSelect() {
   return (
     <select
       aria-label="Idioma"
-      className="rounded-full bg-white/10 px-2 py-1 text-sm font-semibold text-white hover:bg-white/20"
+      className="rounded-full bg-arena px-2 py-1 text-sm font-semibold text-azul hover:bg-borde"
       value={current}
       onChange={(e) => cambiarIdioma(e.target.value)}
     >

@@ -60,7 +60,7 @@ export default function Home() {
   }
 
   return (
-    <div className="bg-crema">
+    <div className="bg-white">
       {/* Metadatos únicos de la portada (canonical, Open Graph). */}
       <Seo
         title="Casa Abierta Cuba | Descubre la isla con quienes la viven"
@@ -90,13 +90,13 @@ export default function Home() {
         <div aria-hidden className="home-wallpaper__blend-bottom absolute inset-x-0 bottom-0 h-80 sm:h-96" />
 
         <div className="relative mx-auto w-full max-w-5xl px-5 pt-8 sm:pt-12">
-          <p className="wallpaper-ink text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-azul-700">
+          <p className="wallpaper-ink text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-azul">
             Una puerta abierta a Cuba
           </p>
-          <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-azul-700 sm:text-5xl lg:text-6xl">
+          <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-azul sm:text-5xl lg:text-6xl">
             Descubre la isla con quienes <span className="text-azul">la viven</span>.
           </h1>
-          <p className="wallpaper-ink mt-4 max-w-xl text-base text-azul-700 sm:text-lg">
+          <p className="wallpaper-ink mt-4 max-w-xl text-base text-tinta sm:text-lg">
             Alojamientos, gastronomía, experiencias y taxis revisados uno a uno. Habla directamente con los
             anfitriones desde la plataforma.
           </p>
@@ -111,7 +111,7 @@ export default function Home() {
               Ver casas verificadas
               <span aria-hidden>→</span>
             </Link>
-            <p className="wallpaper-ink mt-2.5 text-[12.5px] leading-snug text-azul-700 sm:text-sm">
+            <p className="wallpaper-ink mt-2.5 text-[12.5px] leading-snug text-texto-suave sm:text-sm">
               Solicita tu reserva directo con el anfitrión. Sin cuenta, sin pagos por adelantado.
             </p>
           </div>
@@ -149,7 +149,7 @@ export default function Home() {
           </form>
 
           {/* Aviso del menú: registro, sesión y todas las categorías */}
-          <p className="wallpaper-ink mt-3 flex max-w-2xl items-start gap-2 px-2 text-[12.5px] leading-snug text-azul-700 sm:px-0">
+          <p className="wallpaper-ink mt-3 flex max-w-2xl items-start gap-2 px-2 text-[12.5px] leading-snug text-texto-suave sm:px-0">
             <Menu size={14} aria-hidden className="mt-0.5 shrink-0 text-dorado" />
             <span>
               Abre el menú para registrarte, iniciar sesión o explorar todas las categorías.
@@ -176,10 +176,10 @@ export default function Home() {
                     setInclusivo(false);
                     irAlCatalogo();
                   }}
-                  className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold backdrop-blur-md transition ${
+                  className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                     activo
-                      ? 'bg-white text-azul shadow-lg'
-                      : 'bg-azul-700/70 text-white ring-1 ring-white/45 hover:bg-azul-700/85'
+                      ? 'bg-azul text-white shadow-md'
+                      : 'bg-white text-azul ring-1 ring-borde hover:bg-arena'
                   }`}
                 >
                   <Icon size={15} aria-hidden />
@@ -196,10 +196,10 @@ export default function Home() {
                 setCat('todo');
                 irAlCatalogo();
               }}
-              className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold backdrop-blur-md transition ${
+              className={`inline-flex shrink-0 snap-start items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                 inclusivo
-                  ? 'bg-white text-azul shadow-lg'
-                  : 'bg-azul-700/70 text-white ring-1 ring-white/45 hover:bg-azul-700/85'
+                  ? 'bg-azul text-white shadow-md'
+                  : 'bg-white text-azul ring-1 ring-borde hover:bg-arena'
               }`}
             >
               <Heart size={15} aria-hidden />
@@ -211,9 +211,9 @@ export default function Home() {
           <div className="mt-7">
             <Link
               href="/chat"
-              className="wallpaper-ink inline-flex items-center gap-2 rounded-full border border-dorado/80 bg-azul-700/70 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-azul-700/85"
+              className="wallpaper-ink inline-flex items-center gap-2 rounded-full border border-borde bg-white px-4 py-2 text-sm font-semibold text-azul shadow-sm transition hover:bg-arena"
             >
-              <Sparkles size={16} aria-hidden className="text-dorado" />
+              <Sparkles size={16} aria-hidden className="text-azul" />
               Pregunta al Asistente IA de Casa Abierta
             </Link>
           </div>

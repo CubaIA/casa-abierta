@@ -142,7 +142,7 @@ export default function Anfitrion() {
         </button>
       </div>
 
-      <div className="panel mt-5 border-2 border-dorado bg-azul-50">
+      <div className="panel mt-5 border border-borde bg-superficie">
         <p className="text-sm font-extrabold text-azul">Registrarse y publicar tu negocio es GRATIS.</p>
         <p className="mt-1 text-sm text-tinta/75">
           El plan Premium es opcional y sirve para destacar tu negocio y obtener mayor visibilidad, gestionado por Casa
