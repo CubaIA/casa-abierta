@@ -624,10 +624,13 @@ export default function BusinessDetail() {
               ✓ Documentación legal y permisos revisados por el equipo de Casa Abierta Cuba
             </p>
           )}
-          <span className="inline-flex items-center gap-1 font-bold text-tinta">
-            <Star size={14} className="fill-tinta" aria-hidden />
-            {avg !== null ? avg.toFixed(2) : 'Nuevo'}
-          </span>
+          {/* Sin reseñas no se anuncia «Nuevo»: solo se pinta la puntuación. */}
+          {avg !== null && (
+            <span className="inline-flex items-center gap-1 font-bold text-tinta">
+              <Star size={14} className="fill-tinta" aria-hidden />
+              {avg.toFixed(2)}
+            </span>
+          )}
           {avg !== null && (
             <span className="flex items-center gap-0.5 text-dorado" aria-hidden>
               {Array.from({ length: 5 }, (_, i) => (
@@ -635,9 +638,11 @@ export default function BusinessDetail() {
               ))}
             </span>
           )}
-          <span className="text-tinta/60">
-            · {reviews.length} reseña{reviews.length === 1 ? '' : 's'}
-          </span>
+          {reviews.length > 0 && (
+            <span className="text-tinta/60">
+              · {reviews.length} reseña{reviews.length === 1 ? '' : 's'}
+            </span>
+          )}
           {favoritoEntreHuespedes && (
             <span className="inline-flex items-center gap-1 rounded-full bg-arena px-2.5 py-1 text-xs font-bold text-azul-700">
               <Sparkles size={12} aria-hidden /> Favorito entre huéspedes
@@ -769,8 +774,9 @@ export default function BusinessDetail() {
         )}
         <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-azul">
           <Star size={18} className="fill-azul" aria-hidden />
-          {avg !== null ? `${avg.toFixed(2)} · ` : ''}
-          {reviews.length} reseña{reviews.length === 1 ? '' : 's'}
+          {reviews.length > 0
+            ? `${avg !== null ? `${avg.toFixed(2)} · ` : ''}${reviews.length} reseña${reviews.length === 1 ? '' : 's'}`
+            : 'Reseñas'}
         </h2>
         {reviews.length === 0 ? (
           <p className="mt-2 text-sm text-tinta/60">Aún no hay reseñas para este negocio.</p>

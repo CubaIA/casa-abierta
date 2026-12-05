@@ -452,6 +452,40 @@ export interface CatalogFilters {
   service_type?: string;
 }
 
+/**
+ * Reseñas aprobadas por negocio en UNA sola consulta para toda la lista.
+ *
+ * `businesses.rating_count` existe en la BD pero no se mantiene al día (todas
+ * las filas están en 0), así que las tarjetas cuentan la tabla `reviews` de
+ * una vez en lugar de hacer una consulta por tarjeta. Devuelve `null` si la
+ * lectura falla: sin dato fiable la tarjeta simplemente no muestra el número.
+ */
+async function contarResenasAprobadas(): Promise<Record<string, number> | null> {
+  const conteo: Record<string, number> = {};
+  const sumar = (businessId: unknown) => {
+    if (typeof businessId === 'string' && businessId) {
+      conteo[businessId] = (conteo[businessId] ?? 0) + 1;
+    }
+  };
+
+  if (!supabase) {
+    for (const r of loadStore().reviews) {
+      if ((r.status ?? 'approved') === 'pending') continue;
+      sumar(r.business_id);
+    }
+    return conteo;
+  }
+
+  let { data, error } = await supabase.from('reviews').select('business_id').eq('status', 'approved');
+  if (error && esColumnaAusente(error.message)) {
+    // Proyectos sin la migración 015: todavía no existe la columna `status`.
+    ({ data, error } = await supabase.from('reviews').select('business_id'));
+  }
+  if (error) return null;
+  for (const fila of (data ?? []) as Array<{ business_id?: unknown }>) sumar(fila.business_id);
+  return conteo;
+}
+
 export async function listBusinesses(filters: CatalogFilters = {}): Promise<Business[]> {
   if (supabase) {
     const columnas = await columnasDeNegocio(false);
@@ -465,8 +499,10 @@ export async function listBusinesses(filters: CatalogFilters = {}): Promise<Busi
     if (filters.q) query = query.or(`title.ilike.%${filters.q}%,municipality.ilike.%${filters.q}%,province.ilike.%${filters.q}%`);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
+    const resenas = await contarResenasAprobadas();
     return ((data ?? []) as unknown as Array<Record<string, unknown>>)
-      .map(mapBusinessRow);
+      .map(mapBusinessRow)
+      .map((b) => ({ ...b, review_count: resenas?.[b.id] ?? null }));
   }
 
   let rows = [...loadStore().businesses.filter((b) => b.status === 'approved')];
@@ -479,7 +515,8 @@ export async function listBusinesses(filters: CatalogFilters = {}): Promise<Busi
     );
   }
   rows.sort((a, b) => Number(b.featured === true) - Number(a.featured === true));
-  return rows.map(comoPublico);
+  const resenas = await contarResenasAprobadas();
+  return rows.map(comoPublico).map((b) => ({ ...b, review_count: resenas?.[b.id] ?? null }));
 }
 
 export async function getBusiness(id: string): Promise<Business | null> {

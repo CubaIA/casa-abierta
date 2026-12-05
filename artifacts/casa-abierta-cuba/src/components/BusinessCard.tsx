@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'wouter';
-import { Heart, ImageOff, Info, MapPin, Star } from 'lucide-react';
+import { Heart, ImageOff, Info, MapPin, MessageCircle, Star } from 'lucide-react';
 import type { Business } from '@/lib/types';
 import { firstPhoto, photoTransform } from '@/lib/images';
 import { SelloVerificado } from './SelloVerificado';
@@ -52,6 +52,9 @@ export function BusinessCard({
   const price = formatPrice(business);
   const unit = priceUnit(business);
   const rating = typeof business.rating === 'number' ? business.rating : null;
+  // Reseñas aprobadas que ya cuenta el catálogo (una sola consulta para toda
+  // la lista). Con 0 no se muestra nada.
+  const resenas = typeof business.review_count === 'number' ? business.review_count : 0;
   const href = `/negocio/${business.id}`;
   const featured = business.featured === true;
   // Pie de foto: SOLO la experiencia contada por el anfitrión y, si no la hay,
@@ -165,6 +168,15 @@ export function BusinessCard({
           </span>
           <Star size={12} className="shrink-0 fill-tinta/80" aria-hidden />
           <span className="font-semibold text-tinta">{rating !== null ? rating.toFixed(2) : ''}</span>
+          {resenas > 0 && (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 text-tinta/60"
+              aria-label={`${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`}
+            >
+              <MessageCircle size={12} aria-hidden className="shrink-0" />
+              {resenas}
+            </span>
+          )}
         </p>
       </Link>
     </article>
