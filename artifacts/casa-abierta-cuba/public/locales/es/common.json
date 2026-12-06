@@ -14,6 +14,13 @@
     "skip": "Saltar al contenido",
     "chat_ia": "Asistente IA"
   },
+  "whatsapp": {
+    "title": "¿Necesitas un hotel o un traslado?",
+    "hotel": "Reservar un hotel",
+    "transfer": "Solicitar un traslado",
+    "note": "Te respondemos por WhatsApp con precios y disponibilidad.",
+    "close": "Cerrar"
+  },
   "common": {
     "search": "Buscar",
     "filter": "Filtrar",

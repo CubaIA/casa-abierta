@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { LanguageSelect } from './LanguageSelect';
 import { CurrencySelect } from './CurrencySelect';
 import { EmergencyButton } from './EmergencyButton';
+import { WhatsappFloat } from './WhatsappFloat';
 import { SocialsCasaAbierta } from './AdminLayout';
 import { NAV_SECTIONS } from '@/lib/sections';
 import { hasAllowedRole } from '@/lib/roles';
@@ -396,6 +397,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
 
       <Footer />
+      <WhatsappFloat />
       <BottomNav />
     </div>
   );

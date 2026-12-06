@@ -11,6 +11,13 @@
     "logout": "Log out",
     "skip": "Skip to content"
   },
+  "whatsapp": {
+    "title": "Need a hotel or a transfer?",
+    "hotel": "Book a hotel",
+    "transfer": "Request a transfer",
+    "note": "We reply on WhatsApp with prices and availability.",
+    "close": "Close"
+  },
   "common": {
     "search": "Search",
     "filter": "Filter",
