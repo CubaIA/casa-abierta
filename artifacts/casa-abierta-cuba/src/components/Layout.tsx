@@ -49,13 +49,13 @@ type NavItem = {
  * anfitrión con ambos nombres, así que aceptamos los dos. La normalización
  * convierte además «Anfitrión»/«host»/«proveedor» en `provider`. */
 const NAV: NavItem[] = [
-  { href: '/', key: 'explore', icon: Compass },
-  { href: '/solicitudes', key: 'my_requests', icon: MessageSquare, auth: true },
-  { href: '/favoritos', key: 'favorites', icon: Heart, auth: true },
-  { href: '/anfitrion', key: 'host', icon: User, roles: ['provider', 'anfitrion', 'admin'], cta: true },
-  { href: '/admin', key: 'admin', icon: ShieldCheck, roles: ['admin'] },
-  { href: '/contacto', key: 'contact', icon: MessageSquare },
-  { href: '/chat', key: 'chat_ia', icon: Bot, auth: true },
+  { href: '/', key: 'nav.explore', icon: Compass },
+  { href: '/solicitudes', key: 'nav.my_requests', icon: MessageSquare, auth: true },
+  { href: '/favoritos', key: 'nav.favorites', icon: Heart, auth: true },
+  { href: '/anfitrion', key: 'nav.host', icon: User, roles: ['provider', 'anfitrion', 'admin'], cta: true },
+  { href: '/admin', key: 'nav.admin', icon: ShieldCheck, roles: ['admin'] },
+  { href: '/contacto', key: 'nav.contact', icon: MessageSquare },
+  { href: '/chat', key: 'nav.chat_ia', icon: Bot, auth: true },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {

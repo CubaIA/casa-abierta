@@ -3,6 +3,8 @@ import { Link } from 'wouter';
 import { BusinessGrid } from '@/components/BusinessGrid';
 import { Heart, Menu, Search, Sparkles } from 'lucide-react';
 import { CATALOG_IMAGES, FILTROS, filterBusinesses, ordenarPorPremium, resultsTitle } from '@/lib/catalog';
+import { resolvePhotos } from '@/lib/images';
+import type { Business } from '@/lib/types';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useFavorites } from '@/hooks/useFavorites';
 import { Seo } from '@/components/Seo';
@@ -24,6 +26,32 @@ function IconoWhatsApp() {
 /** Muestra de la portada: 8 lugares en «Todo» y 12 dentro de cada categoría. */
 const LIMITE_INICIO = 8;
 const LIMITE_CATEGORIA = 12;
+
+/** ¿Es un alojamiento (casa, hostal, apartamento…)? */
+function esAlojamiento(b: Business): boolean {
+  return b.service_type === 'alojamiento';
+}
+
+/** Precio real y mayor que cero (los vacíos o en cero no cuentan). */
+function tienePrecio(b: Business): boolean {
+  if (b.price_amount === null || b.price_amount === undefined) return false;
+  const precio = Number(b.price_amount);
+  return Number.isFinite(precio) && precio > 0;
+}
+
+/**
+ * Destacados de la portada: primero los alojamientos con precio y al menos 3
+ * fotos, y nunca un alojamiento sin precio. El resto conserva su orden (los
+ * Premium siguen delante) y el listado general no cambia en ningún caso.
+ */
+function destacadosPortada(lista: Business[]): Business[] {
+  const sinAlojamientosSinPrecio = lista.filter((b) => !esAlojamiento(b) || tienePrecio(b));
+  const prioritarios = sinAlojamientosSinPrecio.filter(
+    (b) => esAlojamiento(b) && tienePrecio(b) && resolvePhotos(b).length >= 3,
+  );
+  const idsPrioritarios = new Set(prioritarios.map((b) => b.id));
+  return [...prioritarios, ...sinAlojamientosSinPrecio.filter((b) => !idsPrioritarios.has(b.id))];
+}
 
 /**
  * Portada minimalista tipo wallpaper.
@@ -48,7 +76,7 @@ export default function Home() {
   const [verTodo, setVerTodo] = useState(false);
 
   useEffect(() => {
-    document.title = 'Casa Abierta Cuba | Descubre la isla con quienes la viven';
+    document.title = 'Casa Abierta Cuba | Descubre Cuba con quienes la viven';
   }, []);
 
   // Al cambiar de pestaña o búsqueda se vuelve al límite corto de la portada.
@@ -66,8 +94,14 @@ export default function Home() {
     () => ordenarPorPremium(filterBusinesses(lista, { q, cat, inclusivo })),
     [businesses, q, cat, inclusivo],
   );
-  const limite = verTodo ? filtrados.length : cat === 'todo' && !inclusivo ? LIMITE_INICIO : LIMITE_CATEGORIA;
-  const visibles = filtrados.slice(0, limite);
+  // En «Destacados» (portada sin filtros) manda el orden de destacadosPortada;
+  // al buscar o filtrar se respeta exactamente el resultado de siempre.
+  const destacados = useMemo(
+    () => (hayFiltro ? filtrados : destacadosPortada(filtrados)),
+    [filtrados, hayFiltro],
+  );
+  const limite = verTodo ? destacados.length : cat === 'todo' && !inclusivo ? LIMITE_INICIO : LIMITE_CATEGORIA;
+  const visibles = destacados.slice(0, limite);
 
   function irAlCatalogo() {
     document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -77,8 +111,8 @@ export default function Home() {
     <div className="bg-white">
       {/* Metadatos únicos de la portada (canonical, Open Graph). */}
       <Seo
-        title="Casa Abierta Cuba | Descubre la isla con quienes la viven"
-        description="Alojamientos, gastronomía, experiencias y taxis revisados uno a uno en Cuba. Habla directo con anfitriones locales, sin intermediarios ni pagos por adelantado."
+        title="Casa Abierta Cuba | Descubre Cuba con quienes la viven"
+        description="Alojamientos, guías y taxis en Cuba. Habla directo con el anfitrión por WhatsApp."
         path="/"
       />
       {/* ---------------------------------------------------------- */}
@@ -108,7 +142,7 @@ export default function Home() {
             Una puerta abierta a Cuba
           </p>
           <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-azul sm:text-5xl lg:text-6xl">
-            Descubre la isla con quienes <span className="text-azul">la viven</span>.
+            Descubre Cuba con quienes <span className="text-azul">la viven</span>.
           </h1>
           <p className="wallpaper-ink mt-4 max-w-xl text-base text-tinta sm:text-lg">
             Alojamientos, gastronomía, experiencias y taxis revisados uno a uno. Habla directamente con los
@@ -277,7 +311,7 @@ export default function Home() {
           emptyCta={{ href: '/alojamientos', label: 'Ver todo el catálogo' }}
         />
 
-        {businesses !== null && visibles.length < filtrados.length && (
+        {businesses !== null && visibles.length < destacados.length && (
           <div className="mt-9 flex justify-center">
             <button
               type="button"

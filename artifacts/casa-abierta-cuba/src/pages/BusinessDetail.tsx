@@ -281,6 +281,13 @@ export default function BusinessDetail() {
   const fotosValidas = resolvePhotos(business);
   const miniaturas = fotosValidas.slice(0, 4);
   const hayGaleria = fotosValidas.length > 1;
+  /* Tira de miniaturas justo bajo la foto principal: las demás fotos, sin
+   * tocar la galería actual del final de la ficha. */
+  const indiceFotoPrincipal = foto ? fotosValidas.indexOf(foto) : -1;
+  const otrasFotos = fotosValidas
+    .map((url, indice) => ({ url, indice }))
+    .filter(({ indice }) => indice !== indiceFotoPrincipal)
+    .slice(0, 12);
 
   /* --- Metadatos de la ficha: descripción, canonical, Open Graph y JSON-LD --- */
   const ciudadSeo = [business.municipality, business.province].filter(Boolean).join(', ');
@@ -607,6 +614,41 @@ export default function BusinessDetail() {
           </p>
         )}
       </div>
+
+      {/* Miniaturas de las demás fotos, arriba y sin quitar la galería final. */}
+      {otrasFotos.length > 0 && (
+        <div
+          className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1"
+          aria-label="Más fotos del anuncio"
+        >
+          {otrasFotos.map(({ url, indice }) => (
+            <button
+              key={`${business.id}-mini-${indice}`}
+              type="button"
+              onClick={() => abrirGaleriaEn(indice)}
+              className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-lg bg-azul-700 ring-1 ring-arena-2 transition hover:ring-2 hover:ring-azul sm:w-28"
+              aria-label={`Ver foto ${indice + 1} de ${fotosValidas.length}`}
+            >
+              <img
+                src={photoTransform(url, 280, 70)}
+                alt={`Foto ${indice + 1} de ${business.name}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover object-center"
+                onError={(e) => {
+                  const el = e.currentTarget as HTMLImageElement;
+                  if (el.dataset.originalFallback !== '1') {
+                    el.dataset.originalFallback = '1';
+                    el.src = url;
+                    return;
+                  }
+                  el.style.display = 'none';
+                }}
+              />
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* ---------------------------------------------------------- */}
       {/* Información principal                                       */}
