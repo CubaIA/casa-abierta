@@ -415,7 +415,7 @@ function HeaderActions({ autenticado }: { autenticado: boolean }) {
         title="Diseña tu viaje a medida"
         className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-terracota-600 px-2.5 py-2 text-sm font-extrabold text-white shadow-lg ring-1 ring-white/25 transition hover:bg-terracota-700 md:px-3.5"
       >
-        <Plane size={18} aria-hidden />
+        <Plane size={18} aria-hidden className="text-[#F2B33D]" />
         <span className="hidden md:inline">Concierge</span>
       </Link>
 
@@ -507,9 +507,9 @@ function Footer() {
             </p>
             <h2
               id="nuestra-historia"
-              className="mt-1 flex items-center gap-2 pl-2 text-2xl font-extrabold text-azul sm:text-3xl"
+              className="mt-1 flex items-center gap-2 pl-2 text-2xl font-extrabold text-marino sm:text-3xl"
             >
-              <Heart size={22} aria-hidden className="fill-azul text-azul" />
+              <Heart size={22} aria-hidden className="fill-[#DC2626] text-[#DC2626]" />
               Una idea que nace en Cuba
             </h2>
             <div className="mt-3 max-w-3xl space-y-3 pl-2 text-sm leading-relaxed text-texto-suave sm:text-base">
@@ -547,19 +547,19 @@ function Footer() {
         <div>
           <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Explorar</h3>
           <ul className="space-y-2 text-sm">
-            <li><Link href="/" className="text-azul hover:underline">Catálogo</Link></li>
-            <li><Link href="/eventos" className="text-azul hover:underline">Eventos</Link></li>
-            <li><Link href="/blog" className="text-azul hover:underline">Blog de viajes</Link></li>
-            <li><Link href="/anfitrion" className="text-azul hover:underline">Publicar mi negocio</Link></li>
-            <li><Link href="/operadores" className="text-azul hover:underline">Para Agencias / Partners B2B</Link></li>
-            <li><Link href="/providers" className="text-azul hover:underline">Normas para proveedores</Link></li>
-            <li><Link href="/contacto" className="text-azul hover:underline">Contacto</Link></li>
+            <li><Link href="/" className="font-bold text-marino hover:underline">Catálogo</Link></li>
+            <li><Link href="/eventos" className="font-bold text-marino hover:underline">Eventos</Link></li>
+            <li><Link href="/blog" className="font-bold text-marino hover:underline">Blog de viajes</Link></li>
+            <li><Link href="/anfitrion" className="font-bold text-marino hover:underline">Publicar mi negocio</Link></li>
+            <li><Link href="/operadores" className="font-bold text-marino hover:underline">Para Agencias / Partners B2B</Link></li>
+            <li><Link href="/providers" className="font-bold text-marino hover:underline">Normas para proveedores</Link></li>
+            <li><Link href="/contacto" className="font-bold text-marino hover:underline">Contacto</Link></li>
             <li>
               <a
                 href={whatsappLink(SUPPORT_WHATSAPP, MENSAJE_SOPORTE)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-azul hover:underline"
+                className="inline-flex items-center gap-1.5 font-bold text-marino hover:underline"
               >
                 <MessageCircle size={14} aria-hidden /> Soporte Casa Abierta
               </a>
@@ -569,20 +569,23 @@ function Footer() {
         <div>
           <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Confianza</h3>
           <ul className="space-y-2 text-sm">
-            <li><Link href="/como-funciona" className="text-azul hover:underline">Cómo funciona</Link></li>
-            <li><Link href="/about" className="text-azul hover:underline">Sobre el proyecto</Link></li>
-            <li><Link href="/status" className="text-azul hover:underline">Estado de la plataforma</Link></li>
-            <li><Link href="/faq" className="text-azul hover:underline">Preguntas frecuentes</Link></li>
-            <li><Link href="/politica-de-cancelacion" className="text-azul hover:underline">Política de cancelación</Link></li>
-            <li><Link href="/seguridad" className="text-azul hover:underline">Seguridad y sello Verificado</Link></li>
-            <li><Link href="/antifraud" className="text-azul hover:underline">Política antifraude</Link></li>
-            <li><Link href="/privacy" className="text-azul hover:underline">Privacidad</Link></li>
-            <li><Link href="/terms" className="text-azul hover:underline">Términos</Link></li>
+            <li><Link href="/como-funciona" className="font-bold text-marino hover:underline">Cómo funciona</Link></li>
+            <li><Link href="/about" className="font-bold text-marino hover:underline">Sobre el proyecto</Link></li>
+            <li><Link href="/status" className="font-bold text-marino hover:underline">Estado de la plataforma</Link></li>
+            <li><Link href="/faq" className="font-bold text-marino hover:underline">Preguntas frecuentes</Link></li>
+            <li><Link href="/politica-de-cancelacion" className="font-bold text-marino hover:underline">Política de cancelación</Link></li>
+            <li><Link href="/seguridad" className="font-bold text-marino hover:underline">Seguridad y sello Verificado</Link></li>
+            <li><Link href="/antifraud" className="font-bold text-marino hover:underline">Política antifraude</Link></li>
+            <li><Link href="/privacy" className="font-bold text-marino hover:underline">Privacidad</Link></li>
+            <li><Link href="/terms" className="font-bold text-marino hover:underline">Términos</Link></li>
           </ul>
         </div>
         <div>
           <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Redes</h3>
-          <p className="text-sm font-semibold text-azul">Casa Abierta Cuba — @casaabiertacuba</p>
+          <p className="text-sm font-bold text-marino">
+            Casa Abierta Cuba —{' '}
+            <span className="text-azul hover:underline">@casaabiertacuba</span>
+          </p>
           <div className="mt-1.5">
             <SocialsCasaAbierta />
           </div>

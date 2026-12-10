@@ -160,7 +160,7 @@ export default function Home() {
             Una puerta abierta a Cuba
           </p>
           <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-marino sm:text-5xl lg:text-6xl">
-            Descubre Cuba con quienes <span className="text-azul">la viven</span>.
+            Descubre Cuba con quienes la viven.
           </h1>
           <p className="wallpaper-ink mt-4 max-w-xl text-base text-tinta sm:text-lg">
             Alojamientos, gastronomía, experiencias y taxis revisados uno a uno. Habla directamente con los
@@ -182,7 +182,7 @@ export default function Home() {
               href={whatsappLink(SUPPORT_WHATSAPP, MENSAJE_VIAJE)}
               target="_blank"
               rel="noopener noreferrer"
-              className="wallpaper-ink mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-azul bg-white px-7 py-4 text-base font-bold text-azul shadow-[0_14px_36px_rgba(9,25,45,0.28)] transition hover:bg-arena sm:w-auto"
+              className="wallpaper-ink mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-azul bg-[#25D366] px-7 py-4 text-base font-bold text-white shadow-[0_14px_36px_rgba(9,25,45,0.28)] transition hover:bg-[#1EBE5A] sm:w-auto"
             >
               <IconoWhatsApp />
               Cuéntanos tu viaje por WhatsApp
