@@ -358,6 +358,22 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
   /** Declaración jurada de licencias y aceptación del tratamiento de datos. */
   const [legalAccepted, setLegalAccepted] = useState(false);
 
+  /** Mueve una foto a la posición 0: será la portada del catálogo. */
+  const usarComoPortada = (i: number) => {
+    setPhotos((prev) => {
+      const copia = [...prev];
+      const [foto] = copia.splice(i, 1);
+      if (foto) copia.unshift(foto);
+      return copia;
+    });
+    setPhotoPreview((prev) => {
+      const copia = [...prev];
+      const [url] = copia.splice(i, 1);
+      if (url) copia.unshift(url);
+      return copia;
+    });
+  };
+
   const [form, setForm] = useState<SubmitBusinessInput>({
     name: '',
     host_name: profile?.full_name ?? '',
@@ -561,6 +577,16 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
               >
                 ✕
               </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Usar la foto ${i + 1} como portada`}
+                  className="absolute inset-x-0 bottom-0 z-10 bg-black/70 py-0.5 text-[9px] font-bold uppercase text-white hover:bg-black/85"
+                  onClick={() => usarComoPortada(i)}
+                >
+                  Usar como portada
+                </button>
+              )}
             </span>
           ))}
           <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border-2 border-dashed border-arena-2 bg-white/50 px-3 py-2 text-sm text-tinta/70 hover:bg-white/80 hover:border-arena transition">
@@ -588,7 +614,9 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
             Añadir fotos
           </label>
         </div>
-        <p className="mt-1 text-xs text-tinta/60">Puedes subir hasta 8 fotos. Las últimas subidas se usarán como portada del catálogo.</p>
+        <p className="mt-1 text-xs text-tinta/60">
+          Puedes subir hasta 8 fotos. La primera es la portada del catálogo: usa «Usar como portada» para cambiarla.
+        </p>
       </div>
 
       <div>

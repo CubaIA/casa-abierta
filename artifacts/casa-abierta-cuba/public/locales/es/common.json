@@ -51,6 +51,20 @@
     "err_guests": "Indica entre 1 y 20 personas.",
     "err_send": "No se pudo enviar la solicitud. Inténtalo de nuevo."
   },
+  "ficha": {
+    "view_all_photos": "Ver todas las fotos ({{count}})",
+    "price_from": "Desde",
+    "per_room_night": "por habitación / noche",
+    "price_on_request": "Consulta el precio",
+    "request_booking": "Solicitar reserva",
+    "privacy": "No publicamos la dirección exacta ni los datos de contacto del anfitrión.",
+    "about": "Sobre este lugar",
+    "what_it_offers": "Lo que ofrece",
+    "practical_info": "Información práctica",
+    "languages": "Idiomas",
+    "set_cover": "Usar como portada",
+    "no_photos": "Sin fotos disponibles"
+  },
   "common": {
     "search": "Buscar",
     "filter": "Filtrar",

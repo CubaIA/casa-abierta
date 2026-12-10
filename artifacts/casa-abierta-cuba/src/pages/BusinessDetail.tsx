@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Bath,
@@ -14,6 +15,7 @@ import {
   Flag,
   Heart,
   ImageOff,
+  Images,
   Info,
   Languages,
   MapPin,
@@ -113,6 +115,7 @@ export default function BusinessDetail() {
   const id = params?.id ?? '';
   const [, navigate] = useLocation();
   const { userId } = useAuth();
+  const { t } = useTranslation();
 
   const [business, setBusiness] = useState<Business | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -276,19 +279,12 @@ export default function BusinessDetail() {
   const tipoLabel =
     SERVICE_TYPES.find((s) => s.value === business?.service_type)?.label ??
     (business?.service_type ?? '').charAt(0).toUpperCase() + (business?.service_type ?? '').slice(1);
-  const precio = formatPrice(business) ?? 'Precio a consultar';
+  const precioNumero = formatPrice(business);
+  const precio = precioNumero ?? String(t('ficha.price_on_request'));
+  const esAlojamiento = business.service_type === 'alojamiento';
   const unidad = business.service_type === 'alojamiento' ? 'por noche' : 'precio orientativo';
   const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
   const fotosValidas = resolvePhotos(business);
-  const miniaturas = fotosValidas.slice(0, 4);
-  const hayGaleria = fotosValidas.length > 1;
-  /* Tira de miniaturas justo bajo la foto principal: las demás fotos, sin
-   * tocar la galería actual del final de la ficha. */
-  const indiceFotoPrincipal = foto ? fotosValidas.indexOf(foto) : -1;
-  const otrasFotos = fotosValidas
-    .map((url, indice) => ({ url, indice }))
-    .filter(({ indice }) => indice !== indiceFotoPrincipal)
-    .slice(0, 12);
 
   /* --- Metadatos de la ficha: descripción, canonical, Open Graph y JSON-LD --- */
   const ciudadSeo = [business.municipality, business.province].filter(Boolean).join(', ');
@@ -382,6 +378,36 @@ export default function BusinessDetail() {
     return lista;
   })();
 
+  /* Datos de la ficha: solo lo que existe en la BD. */
+  const lugar = [business.municipality, business.province].filter(Boolean).join(', ');
+  const descripcionFicha = String(business?.description ?? '').trim();
+  const datosClave: Amenidad[] = (() => {
+    const lista: Amenidad[] = [];
+    const busca = (re: RegExp) =>
+      amenidades.find((a) => a.tipo === 'detalle' && re.test(a.texto))?.texto?.trim() ?? '';
+    const capacidad = busca(/capacidad|hu[eé]sped|personas?\b/i);
+    const aire = busca(/aire acondicionado|\ba\/c\b/i);
+    const bano = busca(/ba[ñn]o privado/i);
+    if (capacidad) lista.push({ texto: capacidad, tipo: 'detalle' });
+    else {
+      /* Respaldo: la capacidad suele estar escrita en la descripción. */
+      const m = descripcionFicha.match(/(?:hasta\s+)?(\d{1,2})\s*(hu[eé]sped(?:es)?|personas)/i);
+      if (m) lista.push({ texto: `${m[1]} ${/personas/i.test(m[2]) ? 'personas' : 'huéspedes'}`, tipo: 'detalle' });
+    }
+    if (aire) lista.push({ texto: aire, tipo: 'detalle' });
+    else if (/aire acondicionado|\ba\/c\b/i.test(descripcionFicha)) {
+      lista.push({ texto: 'Aire acondicionado', tipo: 'detalle' });
+    }
+    if (bano) lista.push({ texto: bano, tipo: 'detalle' });
+    else if (/ba[ñn]o privado/i.test(descripcionFicha)) {
+      lista.push({ texto: 'Baño privado', tipo: 'detalle' });
+    }
+    if (idiomasUnicos.length > 0) {
+      lista.push({ texto: `${t('ficha.languages')}: ${idiomasUnicos.join(', ')}`, tipo: 'idioma' });
+    }
+    return lista;
+  })();
+
   /* Reglas de visita según la familia de servicio: solo el alojamiento tiene
    * check-in y check-out. Taxis, guías y experiencias muestran su horario o
    * un texto de coordinación con el anfitrión. */
@@ -409,9 +435,8 @@ export default function BusinessDetail() {
   const bloquesLoQueDebesSaber: string[] = (() => {
     switch (familia) {
       case 'alojamiento':
-        /* El horario guardado en la BD manda; el texto fijo es sólo el respaldo
-         * para las fichas antiguas que todavía no tienen `schedule`. */
-        return [schedule || 'Llegada después de las 15:00, salida antes de las 11:00. Sin fiestas ni eventos.'];
+        /* Solo el horario real: si la ficha no lo tiene, no se muestra nada. */
+        return schedule ? [schedule] : [];
       case 'transporte':
         return [
           schedule ||
@@ -452,83 +477,8 @@ export default function BusinessDetail() {
   function fotoSiguiente() {
     if (fotoActual === null) return;
     setFotoActual((fotoActual < fotosValidas.length - 1 ? fotoActual + 1 : 0));
-  }  function seccionGaleria() {
-    if (!business) return null;
-    return (
-      <section className="mt-5" aria-label="Galería de fotos">
-        <div className="flex items-center gap-3">
-          <p className="text-sm font-extrabold text-azul">Fotos del anuncio</p>
-          {hayGaleria && (
-            <span className="text-xs text-tinta/60">
-              {fotosValidas.length} fotos
-            </span>
-          )}
-
-        </div>
-
-        {miniaturas.length === 0 ? (
-          <div className="mt-3 flex h-40 items-center justify-center rounded-2xl border border-dashed border-arena-2 bg-azul-50 text-sm text-tinta/50">
-            {ImageOff && <ImageOff size={20} className="mr-2" />}
-            Sin fotos disponibles
-          </div>
-        ) : (
-          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-            {miniaturas.map((url, i) => (
-              <button
-                key={`${business.id}-${i}-${url}`}
-                type="button"
-                onClick={() => abrirGaleriaEn(i)}
-                className={`group relative aspect-[4/3] w-40 shrink-0 snap-start overflow-hidden rounded-xl bg-azul-700 border border-arena-2 disabled:opacity-50 sm:w-48 ${i === 0 ? 'ring-2 ring-azul ring-offset-2' : ''}`}
-                aria-label={`Ver foto ${i + 1}`}
-              >
-                {url ? (
-                  <img
-                    src={photoTransform(url, 480, 70)}
-                    alt={`Foto ${i + 1} de ${business.name}`}
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                    decoding="async"
-                    className="h-full w-full object-cover object-center"
-                    onError={(e) => {
-                      const el = e.currentTarget as HTMLImageElement;
-                      /* Si el plan no permite transformar, usa la original. */
-                      if (el.dataset.originalFallback !== '1') {
-                        el.dataset.originalFallback = '1';
-                        el.src = url;
-                        return;
-                      }
-                      el.style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <div className="flex h-full w-full place-items-center text-white/60">
-                    <ImageOff size={20} />
-                  </div>
-                )}
-                {i === 0 && (
-                  <span className="absolute left-1.5 bottom-1.5 rounded-full bg-azul/80 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white sr-only sm:not-sr-only">
-                    Portada
-                  </span>
-                )}
-              </button>
-            ))}
-            {hayGaleria && (
-              <button
-                type="button"
-                onClick={() => abrirGaleriaEn(miniaturas.length)}
-                className="flex aspect-[4/3] w-40 shrink-0 snap-start flex-col items-center justify-center rounded-xl border-2 border-dashed border-arena-2 bg-white/60 text-center text-sm text-tinta/60 transition hover:bg-white hover:border-arena sm:w-48"
-                aria-label={`Ver resto de fotos (${fotosValidas.length - miniaturas.length} más)`}
-              >
-                {fotosValidas.length - miniaturas.length} más
-              </button>
-            )}
-          </div>
-        )}
-      </section>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-5xl px-4 pb-40 pt-3 md:pb-28">
+  }  return (
+    <div className="mx-auto max-w-5xl px-4 pb-24 pt-3">
       <Seo
         title={`${business.name}${business.municipality ? ` en ${business.municipality}` : ''} | Casa Abierta Cuba`}
         description={descripcionSeo}
@@ -540,8 +490,8 @@ export default function BusinessDetail() {
       {/* ---------------------------------------------------------- */}
       {/* Galería superior                                            */}
       {/* ---------------------------------------------------------- */}
-      <div className="relative overflow-hidden rounded-2xl bg-azul-700 sm:rounded-3xl">
-        <div className="h-[300px] w-full sm:h-[420px]">
+      <div className="relative overflow-hidden rounded-2xl border border-borde bg-white shadow-sm">
+        <div className="aspect-[4/3] w-full bg-superficie sm:aspect-[16/9]">
           {foto ? (
             <img
               src={photoTransform(foto, 1200, 70)}
@@ -562,25 +512,15 @@ export default function BusinessDetail() {
             </div>
           )}
         </div>
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent"
-        />
-
-        {/* Marco postal: franja crema con el pie de foto y los servicios. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 rounded-b-2xl border-t border-arena-2/70 bg-crema/95 px-4 py-3 backdrop-blur-[2px] sm:rounded-b-3xl sm:px-6">
-          <p className="flex items-start gap-2 text-sm font-semibold leading-snug text-tinta sm:text-base">
-            {detalles.trim() ? (
-              <Info size={16} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
-            ) : (
-              <MapPin size={16} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
-            )}
-            <span className="line-clamp-2">
-              {detalles.trim() || `${business.municipality}, ${business.province}`}
-            </span>
-          </p>
-          <IconosServicios business={business} size={15} className="mt-2" />
-        </div>
+        {fotosValidas.length > 0 && (
+          <button
+            type="button"
+            onClick={() => abrirGaleriaEn(0)}
+            className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-azul shadow-sm ring-1 ring-borde transition hover:bg-white"
+          >
+            <Images size={16} aria-hidden /> {t('ficha.view_all_photos', { count: fotosValidas.length })}
+          </button>
+        )}
 
         <button
           type="button"
@@ -610,53 +550,23 @@ export default function BusinessDetail() {
           </button>
         </div>
         {copiado && (
-          <p className="absolute bottom-28 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold text-white">
+          <p className="absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold text-white">
             Enlace copiado
           </p>
         )}
       </div>
 
-      {/* Miniaturas de las demás fotos, arriba y sin quitar la galería final. */}
-      {otrasFotos.length > 0 && (
-        <div
-          className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1"
-          aria-label="Más fotos del anuncio"
-        >
-          {otrasFotos.map(({ url, indice }) => (
-            <button
-              key={`${business.id}-mini-${indice}`}
-              type="button"
-              onClick={() => abrirGaleriaEn(indice)}
-              className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-lg bg-azul-700 ring-1 ring-arena-2 transition hover:ring-2 hover:ring-azul sm:w-28"
-              aria-label={`Ver foto ${indice + 1} de ${fotosValidas.length}`}
-            >
-              <img
-                src={photoTransform(url, 280, 70)}
-                alt={`Foto ${indice + 1} de ${business.name}`}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover object-center"
-                onError={(e) => {
-                  const el = e.currentTarget as HTMLImageElement;
-                  if (el.dataset.originalFallback !== '1') {
-                    el.dataset.originalFallback = '1';
-                    el.src = url;
-                    return;
-                  }
-                  el.style.display = 'none';
-                }}
-              />
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* ---------------------------------------------------------- */}
       {/* Información principal                                       */}
       {/* ---------------------------------------------------------- */}
       <div className="mt-5">
-        <h1 className="text-2xl font-extrabold text-azul sm:text-3xl">{business.name || 'Negocio'}</h1>
-        <p className="mt-1 text-tinta/70">{subtitulo}</p>
+        <h1 className="text-2xl font-bold text-tinta sm:text-3xl">{business.name || 'Negocio'}</h1>
+        {lugar && (
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-tinta/70">
+            <MapPin size={15} aria-hidden className="shrink-0 text-verde-700" />
+            {lugar}
+          </p>
+        )}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
           {/* Sello de calidad de la plataforma: solo si el admin verificó el negocio. */}
@@ -699,18 +609,93 @@ export default function BusinessDetail() {
         </div>
       </div>
 
-      <hr className="my-6 border-arena-2" />
+      {/* Datos clave: solo los que existen. */}
+      {datosClave.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-borde bg-white px-4 py-3 text-sm shadow-sm">
+          {datosClave.map((d, i) => {
+            const Icon = iconoDeAmenidad(d);
+            return (
+              <li key={`dato-${i}`} className="inline-flex items-center gap-2 font-bold text-tinta">
+                <Icon size={16} aria-hidden className="shrink-0 text-azul-600" />
+                {d.texto}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Precio y solicitud de reserva. */}
+      <div className="mt-4 rounded-xl border border-borde bg-white p-4 shadow-sm sm:p-5">
+        <p className="text-lg font-bold text-tinta">
+          {precioNumero ? (
+            <>
+              {t('ficha.price_from')} <span className="text-azul">{precioNumero}</span>{' '}
+              {esAlojamiento ? t('ficha.per_room_night') : ''}
+            </>
+          ) : (
+            precio
+          )}
+        </p>
+        <Link
+          href={`/reservar/${business.id}`}
+          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-azul px-6 py-3 text-base font-bold text-white transition hover:bg-azul-700 sm:w-auto"
+        >
+          <CalendarCheck size={18} aria-hidden /> {t('ficha.request_booking')}
+        </Link>
+        <p className="mt-2 text-xs text-tinta/60">{t('ficha.privacy')}</p>
+      </div>
+
+      {/* Descripción. */}
+      {descripcionFicha && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold text-tinta">{t('ficha.about')}</h2>
+          <p className="mt-2 whitespace-pre-line text-base font-normal leading-relaxed text-tinta/80">
+            {descripcionFicha}
+          </p>
+        </section>
+      )}
+
+      {/* Lo que ofrece: cuadrícula de dos columnas, sin duplicados. */}
+      {amenidades.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold text-tinta">{t('ficha.what_it_offers')}</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {amenidades.map((a, i) => {
+              const Icon = iconoDeAmenidad(a);
+              return (
+                <li
+                  key={`ofrece-${i}`}
+                  className="flex items-start gap-3 rounded-xl border border-borde bg-white px-3 py-2.5 text-sm font-normal text-tinta/80 shadow-sm"
+                >
+                  <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-azul-600" />
+                  <span>{a.texto}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* Información práctica: solo si hay horario guardado. */}
+      {schedule && (
+        <section className="mt-6 rounded-xl border border-borde bg-white p-4 shadow-sm">
+          <h2 className="text-base font-bold text-tinta">{t('ficha.practical_info')}</h2>
+          <p className="mt-1 text-sm font-normal text-tinta/80">{schedule}</p>
+        </section>
+      )}
+
+      <hr className="my-6 border-borde" />
 
       {/* Anfitrión */}
       <div className="flex items-center gap-4">
         <div
           aria-hidden
-          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-azul text-lg font-extrabold text-white"
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-azul text-lg font-bold text-white"
         >
           {iniciales || 'CA'}
         </div>
         <div className="min-w-0">
-          <p className="font-bold text-azul">
+          <p className="font-bold text-tinta">
             Anfitrión: {nombreAnfitrion || 'Anfitrión de Casa Abierta'}
           </p>
           <p className="text-sm text-tinta/70">
@@ -722,31 +707,10 @@ export default function BusinessDetail() {
         </div>
       </div>
 
-      <hr className="my-6 border-arena-2" />        {/* Descripción y amenidades */}
-      <section>
-        <h2 className="text-lg font-extrabold text-azul">Sobre este lugar</h2>
-        <p className="mt-2 whitespace-pre-line leading-relaxed text-tinta/85">{(business?.description ?? '').trim() || ''}</p>
-
-
-        {amenidades.length > 0 && (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {amenidades.map((a, i) => {
-              const Icon = iconoDeAmenidad(a);
-              return (
-                <li key={`${a.texto}-${i}`} className="flex items-start gap-3 text-sm text-tinta/80">
-                  <Icon size={19} aria-hidden className="mt-0.5 shrink-0 text-azul-600" />
-                  <span>{a.texto}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
       {/* ---------------------------------------------------------- */}
       {/* Secciones desplegables                                      */}
       {/* ---------------------------------------------------------- */}
-      <div className="mt-8 divide-y divide-arena-2 border-y border-arena-2">
+      <div className="mt-8 divide-y divide-borde border-y border-borde">
         <Desplegable titulo="Conoce al anfitrión" abierto>
           {/* La biografía sale de `host_story` (o su alias `host_bio`), nunca de
               `description` ni de las amenidades: mezclar ambas era el cruce que
@@ -770,17 +734,19 @@ export default function BusinessDetail() {
           </p>
         </Desplegable>
 
-        <Desplegable titulo="Lo que debes saber">
-          <div className="rounded-xl border border-arena-2 bg-white p-4">
-            <div className="space-y-3 text-sm text-tinta/85">
-              {bloquesLoQueDebesSaber.map((bloque) => (
-                <p key={bloque} className="leading-relaxed text-tinta/70">
-                  {bloque}
-                </p>
-              ))}
+        {bloquesLoQueDebesSaber.length > 0 && (
+          <Desplegable titulo="Lo que debes saber">
+            <div className="rounded-xl border border-borde bg-white p-4 shadow-sm">
+              <div className="space-y-3 text-sm text-tinta/85">
+                {bloquesLoQueDebesSaber.map((bloque) => (
+                  <p key={bloque} className="leading-relaxed text-tinta/70">
+                    {bloque}
+                  </p>
+                ))}
+              </div>
             </div>
-          </div>
-        </Desplegable>
+          </Desplegable>
+        )}
 
         <Desplegable titulo="A dónde irás">
           <div className="relative h-52 overflow-hidden rounded-xl border border-arena-2 bg-[#e8eef2]">
@@ -815,8 +781,8 @@ export default function BusinessDetail() {
             No se pudieron cargar algunas fotos de los reseñantes.
           </p>
         )}
-        <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-azul">
-          <Star size={18} className="fill-azul" aria-hidden />
+        <h2 className="inline-flex items-center gap-2 text-lg font-bold text-tinta">
+          <Star size={18} className="fill-azul text-azul" aria-hidden />
           {reviews.length > 0
             ? `${avg !== null ? `${avg.toFixed(2)} · ` : ''}${reviews.length} reseña${reviews.length === 1 ? '' : 's'}`
             : 'Reseñas'}
@@ -830,7 +796,7 @@ export default function BusinessDetail() {
               /* El nombre sale siempre de la columna de la reseña, sin joins. */
               const nombre = (r.author_name ?? '').trim();
               return (
-              <li key={r.id} className="rounded-2xl border border-arena-2 bg-white p-4">
+              <li key={r.id} className="rounded-2xl border border-borde bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-3">
                   <ProfileAvatar
                     avatarUrl={autorId ? reviewerAvatars[autorId] ?? null : null}
@@ -857,24 +823,10 @@ export default function BusinessDetail() {
         <FormularioResena businessId={id} onEnviada={recargarResenas} />
       </section>
 
-      {/* ---------------------------------------------------------- */}
-      {/* Solicitud de reserva (lead capture)                         */}
-      {/* ---------------------------------------------------------- */}
-      {/* Enlace a la página pública /reservar/:id: formulario corto y directo.
-          Los botones de contacto de siempre siguen intactos. */}
-      <div className="mt-8 rounded-2xl border border-azul/20 bg-azul-50 p-4 sm:p-5">
-        <Link
-          href={`/reservar/${business.id}`}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-azul px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-azul/25 transition hover:bg-azul-700"
-        >
-          <CalendarCheck size={19} aria-hidden /> Solicitar reserva
-        </Link>
-        <p className="mt-2 text-center text-xs text-tinta/60">
-          Formulario corto: fechas, personas y tu WhatsApp. Sin cuenta.
-        </p>
+      {/* Contacto directo con el anfitrión (se mantiene igual). */}
+      <div className="mt-8">
+        <SolicitudReserva business={business} />
       </div>
-
-      <SolicitudReserva business={business} />
 
       {/* Reportar */}
       <div className="mt-6">
@@ -905,8 +857,6 @@ export default function BusinessDetail() {
       </div>
 
       {errorMessage && status === 'ready' && <AvisoError mensaje={errorMessage} className="mt-4" />}
-
-      {seccionGaleria()}
 
       {/* Galería modal ligera */}
       {galeriaAbierta && fotoActual !== null && (

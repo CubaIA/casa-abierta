@@ -691,6 +691,16 @@ function BusinessEditor({
     setQuitadas((prev) => [...prev, url]);
   };
 
+  /** Mueve una foto a la posición 0 del array: será la portada del catálogo. */
+  const usarComoPortada = (i: number) => {
+    setFotos((prev) => {
+      const copia = [...prev];
+      const [url] = copia.splice(i, 1);
+      if (url) copia.unshift(url);
+      return copia;
+    });
+  };
+
   const quitarNueva = (i: number) => {
     URL.revokeObjectURL(nuevas[i].preview);
     setNuevas(nuevas.filter((_, j) => j !== i));
@@ -993,6 +1003,16 @@ function BusinessEditor({
               >
                 ✕
               </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Usar la foto ${i + 1} como portada`}
+                  className="absolute inset-x-0 bottom-0 z-10 bg-black/70 py-0.5 text-[9px] font-bold uppercase text-white hover:bg-black/85"
+                  onClick={() => usarComoPortada(i)}
+                >
+                  Usar como portada
+                </button>
+              )}
             </span>
           ))}
           {nuevas.map((n, i) => (

@@ -48,6 +48,20 @@
     "err_guests": "Enter between 1 and 20 people.",
     "err_send": "We could not send the request. Please try again."
   },
+  "ficha": {
+    "view_all_photos": "See all photos ({{count}})",
+    "price_from": "From",
+    "per_room_night": "per room / night",
+    "price_on_request": "Ask for the price",
+    "request_booking": "Request a booking",
+    "privacy": "We do not publish the exact address or the host contact details.",
+    "about": "About this place",
+    "what_it_offers": "What it offers",
+    "practical_info": "Practical information",
+    "languages": "Languages",
+    "set_cover": "Use as cover photo",
+    "no_photos": "No photos available"
+  },
   "common": {
     "search": "Search",
     "filter": "Filter",

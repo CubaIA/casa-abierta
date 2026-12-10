@@ -231,8 +231,8 @@ export default function Reservar() {
       </Link>
 
       {/* Datos públicos: foto principal, nombre, provincia y precio. */}
-      <div className="mt-3 overflow-hidden rounded-2xl border border-arena-2 bg-white">
-        <div className="h-44 w-full bg-azul-700 sm:h-56">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-borde bg-white shadow-sm">
+        <div className="aspect-[4/3] w-full bg-superficie sm:aspect-[16/9]">
           {foto ? (
             <img
               src={photoTransform(foto, 900, 70)}
@@ -254,20 +254,20 @@ export default function Reservar() {
           )}
         </div>
         <div className="p-4 sm:p-5">
-          <h1 className="text-xl font-extrabold text-azul sm:text-2xl">{business.name}</h1>
+          <h1 className="text-xl font-bold text-tinta sm:text-2xl">{business.name}</h1>
           <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-tinta/70">
             <MapPin size={15} aria-hidden className="shrink-0 text-verde-700" />
             {lugar || '—'}
           </p>
-          <p className="mt-2 text-base font-extrabold text-azul">
-            {precio}
+          <p className="mt-2 text-base font-bold text-tinta">
+            <span className="text-azul">{precio}</span>
             {formatPrice(business) && <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.per_night')}</span>}
           </p>
         </div>
       </div>
 
       {enviada ? (
-        <div className="mt-5 rounded-2xl border border-verde/30 bg-verde/5 p-5" role="status">
+        <div className="mt-5 rounded-2xl border border-borde bg-white p-5 shadow-sm" role="status">
           <h2 className="text-lg font-extrabold text-azul">{t('reserva.success_title')}</h2>
           <p className="mt-2 text-sm text-tinta/75">{business.name} · {lugar}</p>
           <a
@@ -288,7 +288,7 @@ export default function Reservar() {
           </div>
         </div>
       ) : (
-        <form onSubmit={enviar} className="relative mt-5 grid gap-3 rounded-2xl border border-arena-2 bg-white p-4 sm:grid-cols-2 sm:p-5">
+        <form onSubmit={enviar} className="relative mt-5 grid gap-3 rounded-2xl border border-borde bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5">
           <CampoTrampa id="reserva-website" valor={trampa} onCambio={setTrampa} />
           {utm && <input type="hidden" name="utm_source" value={utm} readOnly />}
           <p className="sm:col-span-2 text-sm text-tinta/65">{t('reserva.intro')}</p>

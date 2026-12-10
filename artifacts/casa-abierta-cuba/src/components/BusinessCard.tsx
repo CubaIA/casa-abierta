@@ -72,7 +72,7 @@ export function BusinessCard({
   return (
     <article
       className={`group relative ${width} ${
-        featured ? 'rounded-[1.15rem] border-2 border-yellow-500 p-1.5' : ''
+        featured ? 'rounded-[1.15rem] border-2 border-yellow-500 p-1.5' : 'rounded-2xl border border-borde bg-white p-1.5 shadow-sm'
       } ${className}`}
     >
       {/* Imagen 4:3 con bordes redondeados: el contenedor manda la proporción
@@ -103,7 +103,7 @@ export function BusinessCard({
         </Link>
 
         {/* Marco postal: franja crema con el pie de foto y los servicios. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 rounded-b-2xl border-t border-arena-2/70 bg-crema/95 px-3 py-2 backdrop-blur-[2px]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 rounded-b-2xl border-t border-borde bg-white/95 px-3 py-2 backdrop-blur-[2px]">
           <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-tinta/85">
             {experiencia ? (
               <Info size={12} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
@@ -157,11 +157,11 @@ export function BusinessCard({
         <p className="mt-1 flex items-center gap-1 truncate text-sm text-tinta/75">
           {price ? (
             <>
-              <span className="font-semibold text-tinta">{price}</span>
+              <span className="font-bold text-tinta">{price}</span>
               {unit ? <span>{unit}</span> : null}
             </>
           ) : (
-            <span>Precio a consultar</span>
+            <span className="font-bold text-tinta">Precio a consultar</span>
           )}
           <span aria-hidden className="text-tinta/40">
             ·
