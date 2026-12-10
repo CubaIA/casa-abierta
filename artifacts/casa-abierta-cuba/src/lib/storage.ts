@@ -7,6 +7,10 @@ const BUCKET = 'business-photos';
 export interface FotoStorage {
   path: string;
   bytes: number;
+  /** Tipo guardado en Storage (puede estar vacío). */
+  tipo: string;
+  /** HEIC/HEIF: el navegador no puede comprimirla. */
+  heic: boolean;
 }
 
 /**
@@ -93,6 +97,9 @@ export async function removeBusinessImages(urls: string[]): Promise<void> {
 }
 
 const TAMANO_PAGINA_STORAGE = 100;
+/** Niveles de carpeta a recorrer: {userId}/businesses/{businessId}/{archivo}. */
+const PROFUNDIDAD_STORAGE = 3;
+const EXTENSION_IMAGEN = /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif|tiff?)$/i;
 
 /** Recorre Storage carpeta a carpeta y acumula los archivos encontrados. */
 async function listarCarpeta(prefijo: string, profundidad: number, salida: FotoStorage[]): Promise<void> {
@@ -107,15 +114,21 @@ async function listarCarpeta(prefijo: string, profundidad: number, salida: FotoS
     const items = data ?? [];
     for (const item of items) {
       const ruta = prefijo ? `${prefijo}/${item.name}` : item.name;
-      // En Storage las carpetas no tienen id; los archivos sí.
-      if (!item.id) {
+      const meta = item.metadata as { size?: number | string; mimetype?: string } | null;
+      // En Storage las carpetas no tienen id ni metadata; los archivos sí tienen metadata.
+      const esCarpeta = !item.id && !meta;
+      if (esCarpeta) {
         if (profundidad > 0) await listarCarpeta(ruta, profundidad - 1, salida);
         continue;
       }
-      const meta = item.metadata as { size?: number; mimetype?: string } | null;
+
       const bytes = Number(meta?.size ?? 0);
       const tipo = String(meta?.mimetype ?? '');
-      if (bytes > 0 && (!tipo || tipo.startsWith('image/'))) salida.push({ path: ruta, bytes });
+      const pareceImagen = tipo.startsWith('image/') || EXTENSION_IMAGEN.test(item.name);
+      if (bytes > 0 && pareceImagen) {
+        const heic = /heic|heif/i.test(tipo) || /\.(heic|heif)$/i.test(item.name);
+        salida.push({ path: ruta, bytes, tipo, heic });
+      }
     }
     if (items.length < TAMANO_PAGINA_STORAGE) break;
     offset += TAMANO_PAGINA_STORAGE;
@@ -129,8 +142,9 @@ async function listarCarpeta(prefijo: string, profundidad: number, salida: FotoS
 export async function listarFotosStorage(minimoBytes = 0): Promise<FotoStorage[]> {
   if (!supabase) throw new Error('No hay conexión con Supabase.');
   const salida: FotoStorage[] = [];
-  // Estructura: {userId}/businesses/{businessId}/{archivo}
-  await listarCarpeta('', 2, salida);
+  // Estructura: {userId}/businesses/{businessId}/{archivo}; los negocios en
+  // revisión usan businessId = 'pending', igual que los demás.
+  await listarCarpeta('', PROFUNDIDAD_STORAGE, salida);
   return salida.filter((f) => f.bytes >= minimoBytes).sort((a, b) => b.bytes - a.bytes);
 }
 

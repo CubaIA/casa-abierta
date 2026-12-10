@@ -1082,7 +1082,11 @@ function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
   const [avance, setAvance] = useState({ hechas: 0, total: 0 });
   const [resultado, setResultado] = useState<{ procesadas: number; omitidas: number; ahorrado: number } | null>(null);
 
-  const totalBytes = (fotos ?? []).reduce((suma, f) => suma + f.bytes, 0);
+  // Las HEIC no se pueden comprimir en el navegador: se listan, pero no se procesan.
+  const optimizables = (fotos ?? []).filter((f) => !f.heic);
+  const heicFotos = (fotos ?? []).filter((f) => f.heic);
+  const totalBytes = optimizables.reduce((suma, f) => suma + f.bytes, 0);
+  const totalHeic = heicFotos.reduce((suma, f) => suma + f.bytes, 0);
 
   async function buscar() {
     onError(null);
@@ -1099,24 +1103,25 @@ function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
   }
 
   async function optimizar() {
-    if (!fotos || fotos.length === 0) return;
+    const lista = optimizables;
+    if (lista.length === 0) return;
     const ok = window.confirm(
-      `Se descargarán y volverán a subir ${fotos.length} fotos (${mb(totalBytes)} MB). Las URLs no cambian. ¿Continuar?`,
+      `Se descargarán y volverán a subir ${lista.length} fotos (${mb(totalBytes)} MB). Las URLs no cambian. ¿Continuar?`,
     );
     if (!ok) return;
 
     onError(null);
     setResultado(null);
     setProcesando(true);
-    setAvance({ hechas: 0, total: fotos.length });
+    setAvance({ hechas: 0, total: lista.length });
 
     let procesadas = 0;
     let omitidas = 0;
     let ahorrado = 0;
 
     try {
-      for (let i = 0; i < fotos.length; i += LOTE_OPTIMIZACION) {
-        const lote = fotos.slice(i, i + LOTE_OPTIMIZACION);
+      for (let i = 0; i < lista.length; i += LOTE_OPTIMIZACION) {
+        const lote = lista.slice(i, i + LOTE_OPTIMIZACION);
         const res = await Promise.allSettled(lote.map((f) => optimizarFotoStorage(f.path)));
         for (const r of res) {
           if (r.status === 'fulfilled') {
@@ -1130,7 +1135,7 @@ function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
             omitidas += 1;
           }
         }
-        setAvance({ hechas: Math.min(i + LOTE_OPTIMIZACION, fotos.length), total: fotos.length });
+        setAvance({ hechas: Math.min(i + LOTE_OPTIMIZACION, lista.length), total: lista.length });
       }
 
       setResultado({ procesadas, omitidas, ahorrado });
@@ -1163,14 +1168,20 @@ function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
             type="button"
             className="button-primary !py-2 !px-4 text-sm"
             onClick={() => void optimizar()}
-            disabled={!fotos || fotos.length === 0 || procesando || escaneando}
+            disabled={optimizables.length === 0 || procesando || escaneando}
           >
-            {procesando ? `Optimizando ${avance.hechas}/${avance.total}…` : `Optimizar ${fotos?.length ?? 0} fotos`}
+            {procesando ? `Optimizando ${avance.hechas}/${avance.total}…` : `Optimizar ${optimizables.length} fotos`}
           </button>
         </div>
         {fotos !== null && (
           <p className="mt-2 text-xs font-semibold text-gray-200">
-            {fotos.length} fotos de más de 1.5 MB · {mb(totalBytes)} MB en total
+            {optimizables.length} fotos de más de 1.5 MB · {mb(totalBytes)} MB en total
+          </p>
+        )}
+        {heicFotos.length > 0 && (
+          <p className="mt-1 text-xs text-amber-200">
+            {heicFotos.length} HEIC aparte · {mb(totalHeic)} MB. Este navegador no puede comprimir HEIC; conviértelas a JPG
+            antes de subirlas o bórralas.
           </p>
         )}
         {resultado && (
@@ -1191,7 +1202,14 @@ function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
         <ul className="divide-y divide-gray-700/60 rounded-xl border border-gray-700 bg-[#10151c]">
           {fotos.map((f) => (
             <li key={f.path} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <span className="break-all text-xs text-gray-300">{f.path}</span>
+              <span className="break-all text-xs text-gray-300">
+                {f.path}
+                {f.heic && (
+                  <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-200">
+                    HEIC · no comprimible
+                  </span>
+                )}
+              </span>
               <span className="shrink-0 text-xs font-bold text-dorado">{mb(f.bytes)} MB</span>
             </li>
           ))}
