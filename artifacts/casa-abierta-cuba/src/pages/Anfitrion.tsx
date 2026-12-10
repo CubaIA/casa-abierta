@@ -410,7 +410,14 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
     if (photos.length > 8) return setError('No puedes subir más de 8 fotos.');
     setBusy(true);
     try {
-      const photoUrls = userId && supabase ? await uploadBusinessImages(userId, 'pending', photos) : [];
+      // Las fotos se comprimen en el navegador antes de subir. Si alguna no se
+      // puede convertir (por ejemplo HEIC), se avisa y no se envía la ficha.
+      let avisoFoto: string | null = null;
+      const photoUrls =
+        userId && supabase
+          ? await uploadBusinessImages(userId, 'pending', photos, { onError: (m) => { avisoFoto = m; } })
+          : [];
+      if (avisoFoto) return setError(avisoFoto);
       await submitBusiness(userId, {
         ...form,
         name: form.name.trim(),

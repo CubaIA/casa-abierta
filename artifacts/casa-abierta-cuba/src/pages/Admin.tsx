@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { BadgeCheck, Building2, CalendarCheck, CheckCircle2, FileCheck2, Flag, Inbox, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
+import { BadgeCheck, Building2, CalendarCheck, CheckCircle2, FileCheck2, Flag, ImageDown, Inbox, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
 import {
   adminApproveReview,
   adminDeleteBusiness,
@@ -31,7 +31,7 @@ import {
   type AdminBusinessMintur,
 } from '@/lib/marketplace';
 import { AvisoError } from '@/components/AvisoError';
-import { removeBusinessImages, uploadBusinessImages } from '@/lib/storage';
+import { listarFotosStorage, optimizarFotoStorage, removeBusinessImages, uploadBusinessImages, type FotoStorage } from '@/lib/storage';
 import { resolvePhotos } from '@/lib/images';
 import { MENSAJE_PREMIUM, SUPPORT_WHATSAPP, whatsappLink } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
@@ -44,7 +44,7 @@ import { actualizarEstadoLead, listarTodosLosLeads, type LeadsAdminResultado } f
 import { BotonChatLead } from '@/components/BotonChatLead';
 import { actualizarEstadoPartner, listarPartners, type Partner, type PartnerStatus } from '@/lib/partners';
 
-type Tab = 'businesses' | 'users' | 'requests' | 'leads' | 'reviews' | 'reports' | 'messages' | 'partners';
+type Tab = 'businesses' | 'users' | 'requests' | 'leads' | 'reviews' | 'reports' | 'messages' | 'partners' | 'photos';
 
 /** Secciones del panel mostradas en la sidebar de administración. */
 const ADMIN_TABS: AdminTabItem[] = [
@@ -56,6 +56,7 @@ const ADMIN_TABS: AdminTabItem[] = [
   { key: 'reports', label: 'Reportes', icon: Flag },
   { key: 'messages', label: 'Mensajes', icon: Inbox },
   { key: 'partners', label: 'Partners B2B', icon: Building2 },
+  { key: 'photos', label: 'Optimizar fotos', icon: ImageDown },
 ];
 
 export default function Admin() {
@@ -85,6 +86,7 @@ export default function Admin() {
       {tab === 'reports' && <ReportsTab onError={setError} />}
       {tab === 'messages' && <MessagesTab onError={setError} />}
       {tab === 'partners' && <PartnersTab onError={setError} />}
+      {tab === 'photos' && <PhotosTab onError={setError} />}
     </AdminLayout>
   );
 }
@@ -595,7 +597,11 @@ function BusinessEditor({
         if (!supabase || !ownerId) {
           throw new Error('No hay sesión con Supabase: no se pueden subir fotos.');
         }
-        subidas = await uploadBusinessImages(ownerId, business.id, nuevas.map((n) => n.file));
+        let avisoFoto: string | null = null;
+        subidas = await uploadBusinessImages(ownerId, business.id, nuevas.map((n) => n.file), {
+          onError: (m) => { avisoFoto = m; },
+        });
+        if (avisoFoto) throw new Error(avisoFoto);
         if (!subidas.length) {
           throw new Error('No se pudieron subir las fotos: comprueba el formato (jpg/png/webp) y el tamaño.');
         }
@@ -1049,6 +1055,149 @@ function BusinessEditor({
         </button>
       </div>
     </form>
+  );
+}
+
+/* ---------------- Optimizar fotos ---------------- */
+
+const BYTES_MB = 1024 * 1024;
+/** Solo se listan fotos de más de 1.5 MB. */
+const UMBRAL_FOTOS = 1.5 * BYTES_MB;
+/** Lotes pequeños para no saturar la conexión. */
+const LOTE_OPTIMIZACION = 3;
+
+function mb(bytes: number): string {
+  return (bytes / BYTES_MB).toFixed(1);
+}
+
+/**
+ * Herramienta de administración para reducir fotos ya subidas.
+ * Primero lista (sin tocar nada); al confirmar, descarga y reemplaza cada foto
+ * en la misma ruta con upsert, así las URLs guardadas no cambian.
+ */
+function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
+  const [fotos, setFotos] = useState<FotoStorage[] | null>(null);
+  const [escaneando, setEscaneando] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [avance, setAvance] = useState({ hechas: 0, total: 0 });
+  const [resultado, setResultado] = useState<{ procesadas: number; omitidas: number; ahorrado: number } | null>(null);
+
+  const totalBytes = (fotos ?? []).reduce((suma, f) => suma + f.bytes, 0);
+
+  async function buscar() {
+    onError(null);
+    setResultado(null);
+    setEscaneando(true);
+    try {
+      setFotos(await listarFotosStorage(UMBRAL_FOTOS));
+    } catch (e) {
+      setFotos([]);
+      onError(e instanceof Error ? e.message : 'No se pudo leer el almacenamiento');
+    } finally {
+      setEscaneando(false);
+    }
+  }
+
+  async function optimizar() {
+    if (!fotos || fotos.length === 0) return;
+    const ok = window.confirm(
+      `Se descargarán y volverán a subir ${fotos.length} fotos (${mb(totalBytes)} MB). Las URLs no cambian. ¿Continuar?`,
+    );
+    if (!ok) return;
+
+    onError(null);
+    setResultado(null);
+    setProcesando(true);
+    setAvance({ hechas: 0, total: fotos.length });
+
+    let procesadas = 0;
+    let omitidas = 0;
+    let ahorrado = 0;
+
+    try {
+      for (let i = 0; i < fotos.length; i += LOTE_OPTIMIZACION) {
+        const lote = fotos.slice(i, i + LOTE_OPTIMIZACION);
+        const res = await Promise.allSettled(lote.map((f) => optimizarFotoStorage(f.path)));
+        for (const r of res) {
+          if (r.status === 'fulfilled') {
+            if (r.value.despues < r.value.antes) {
+              procesadas += 1;
+              ahorrado += r.value.antes - r.value.despues;
+            } else {
+              omitidas += 1;
+            }
+          } else {
+            omitidas += 1;
+          }
+        }
+        setAvance({ hechas: Math.min(i + LOTE_OPTIMIZACION, fotos.length), total: fotos.length });
+      }
+
+      setResultado({ procesadas, omitidas, ahorrado });
+      setFotos(await listarFotosStorage(UMBRAL_FOTOS));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'No se pudieron optimizar las fotos');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-gray-700 bg-[#10151c] p-4">
+        <h2 className="text-base font-extrabold text-dorado">Optimizar fotos del almacenamiento</h2>
+        <p className="mt-1 text-xs leading-relaxed text-gray-300">
+          Lista las fotos de más de 1.5 MB. Al confirmar, cada foto se comprime igual que al subirla (1600 px máx.,
+          JPEG 0.8) y se guarda en la misma ruta, así las URLs del catálogo no cambian.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="button-ghost !text-sm"
+            onClick={() => void buscar()}
+            disabled={escaneando || procesando}
+          >
+            <RefreshCw size={14} /> {escaneando ? 'Buscando…' : 'Buscar fotos pesadas'}
+          </button>
+          <button
+            type="button"
+            className="button-primary !py-2 !px-4 text-sm"
+            onClick={() => void optimizar()}
+            disabled={!fotos || fotos.length === 0 || procesando || escaneando}
+          >
+            {procesando ? `Optimizando ${avance.hechas}/${avance.total}…` : `Optimizar ${fotos?.length ?? 0} fotos`}
+          </button>
+        </div>
+        {fotos !== null && (
+          <p className="mt-2 text-xs font-semibold text-gray-200">
+            {fotos.length} fotos de más de 1.5 MB · {mb(totalBytes)} MB en total
+          </p>
+        )}
+        {resultado && (
+          <p className="mt-2 rounded-lg border border-verde-600/50 bg-verde-600/10 px-3 py-2 text-xs text-green-200">
+            Se procesaron {resultado.procesadas} fotos y se ahorraron {mb(resultado.ahorrado)} MB.
+            {resultado.omitidas > 0 ? ` ${resultado.omitidas} quedaron igual (no se reducían o fallaron).` : ''}
+          </p>
+        )}
+      </div>
+
+      {fotos === null && !escaneando && (
+        <div className="empty-state">Pulsa «Buscar fotos pesadas» para ver la lista. No se cambia nada.</div>
+      )}
+      {fotos !== null && fotos.length === 0 && (
+        <div className="empty-state">No hay fotos de más de 1.5 MB en el almacenamiento.</div>
+      )}
+      {fotos !== null && fotos.length > 0 && (
+        <ul className="divide-y divide-gray-700/60 rounded-xl border border-gray-700 bg-[#10151c]">
+          {fotos.map((f) => (
+            <li key={f.path} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="break-all text-xs text-gray-300">{f.path}</span>
+              <span className="shrink-0 text-xs font-bold text-dorado">{mb(f.bytes)} MB</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

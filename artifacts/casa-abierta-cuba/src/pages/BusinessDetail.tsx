@@ -546,7 +546,7 @@ export default function BusinessDetail() {
             <img
               src={photoTransform(foto, 1200, 70)}
               alt={`Foto de ${business.name}`}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               className="h-full w-full object-cover"
               onError={(e) => {
