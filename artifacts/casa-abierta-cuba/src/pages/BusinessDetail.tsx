@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useParams } from 'wouter';
+import { Link, useLocation, useParams } from 'wouter';
 import {
   ArrowLeft,
   Bath,
   BedDouble,
+  CalendarCheck,
   Bike,
   Car,
   Check,
@@ -859,6 +860,20 @@ export default function BusinessDetail() {
       {/* ---------------------------------------------------------- */}
       {/* Solicitud de reserva (lead capture)                         */}
       {/* ---------------------------------------------------------- */}
+      {/* Enlace a la página pública /reservar/:id: formulario corto y directo.
+          Los botones de contacto de siempre siguen intactos. */}
+      <div className="mt-8 rounded-2xl border border-azul/20 bg-azul-50 p-4 sm:p-5">
+        <Link
+          href={`/reservar/${business.id}`}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-azul px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-azul/25 transition hover:bg-azul-700"
+        >
+          <CalendarCheck size={19} aria-hidden /> Solicitar reserva
+        </Link>
+        <p className="mt-2 text-center text-xs text-tinta/60">
+          Formulario corto: fechas, personas y tu WhatsApp. Sin cuenta.
+        </p>
+      </div>
+
       <SolicitudReserva business={business} />
 
       {/* Reportar */}

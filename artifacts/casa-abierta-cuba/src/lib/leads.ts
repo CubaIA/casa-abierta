@@ -82,6 +82,8 @@ export interface NuevoLead {
   guests: number;
   budget: string;
   message: string;
+  /** Origen explícito (por ejemplo `reserva_link`); si falta, se usa el capturado. */
+  source?: string | null;
 }
 
 /** Crea una solicitud de reserva en estado `pending`. */
@@ -105,8 +107,8 @@ export async function crearLead(input: NuevoLead): Promise<string> {
     status: 'pending',
   };
 
-  // Origen de la visita guardado al cargar la app (UTM o referrer).
-  const origen = origenLead();
+  // Origen: el que pida la página (`source`) o el capturado al cargar la app.
+  const origen = (input.source ?? '').trim().slice(0, 120) || origenLead();
   const fila = origen ? { ...filaBase, source: origen } : filaBase;
 
   if (supabase) {

@@ -36,6 +36,28 @@ export function capturarOrigenLead(): void {
   }
 }
 
+/** `utm_source` de la URL actual, o de la visita guardada en esta sesión. */
+export function utmSource(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const enUrl = (new URLSearchParams(window.location.search).get('utm_source') ?? '').trim();
+    if (enUrl) return enUrl.slice(0, 120);
+    const guardado = origenLead() ?? '';
+    const enSesion = new URLSearchParams(guardado).get('utm_source') ?? '';
+    return enSesion.trim() ? enSesion.trim().slice(0, 120) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Origen de una solicitud creada desde la página `/reservar/:id`: el
+ * `utm_source` de la campaña o `reserva_link` cuando el enlace no lo trae.
+ */
+export function origenReservaLink(): string {
+  return utmSource() ?? 'reserva_link';
+}
+
 /** Origen guardado para esta sesión, o `null` si no hay. */
 export function origenLead(): string | null {
   if (typeof window === 'undefined') return null;
