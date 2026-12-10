@@ -490,7 +490,7 @@ export default function BusinessDetail() {
       {/* ---------------------------------------------------------- */}
       {/* Galería superior                                            */}
       {/* ---------------------------------------------------------- */}
-      <div className="relative overflow-hidden rounded-2xl border border-borde bg-white shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-white shadow-sm">
         <div className="aspect-[4/3] w-full bg-superficie sm:aspect-[16/9]">
           {foto ? (
             <img
@@ -562,7 +562,7 @@ export default function BusinessDetail() {
       <div className="mt-5">
         <h1 className="text-2xl font-bold text-marino sm:text-3xl">{business.name || 'Negocio'}</h1>
         {lugar && (
-          <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-tinta/70">
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-[#334155]">
             <MapPin size={15} aria-hidden className="shrink-0 text-verde-700" />
             {lugar}
           </p>
@@ -611,7 +611,7 @@ export default function BusinessDetail() {
 
       {/* Datos clave: solo los que existen. */}
       {datosClave.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-borde bg-white px-4 py-3 text-sm shadow-sm">
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-[#EEF2F7] bg-white px-4 py-3 text-sm shadow-sm">
           {datosClave.map((d, i) => {
             const Icon = iconoDeAmenidad(d);
             return (
@@ -625,11 +625,11 @@ export default function BusinessDetail() {
       )}
 
       {/* Precio y solicitud de reserva. */}
-      <div className="mt-4 rounded-xl border border-borde bg-white p-4 shadow-sm sm:p-5">
+      <div className="mt-4 rounded-xl border border-[#EEF2F7] bg-white p-4 shadow-sm sm:p-5">
         <p className="text-lg font-bold text-tinta">
           {precioNumero ? (
             <>
-              {t('ficha.price_from')} <span className="text-azul">{precioNumero}</span>{' '}
+              {t('ficha.price_from')} <span className="text-marino">{precioNumero}</span>{' '}
               {esAlojamiento ? t('ficha.per_room_night') : ''}
             </>
           ) : (
@@ -649,7 +649,7 @@ export default function BusinessDetail() {
       {descripcionFicha && (
         <section className="mt-6">
           <h2 className="text-lg font-bold text-marino">{t('ficha.about')}</h2>
-          <p className="mt-2 whitespace-pre-line text-base font-normal leading-relaxed text-tinta/80">
+          <p className="mt-2 whitespace-pre-line text-base font-medium leading-relaxed text-[#334155]">
             {descripcionFicha}
           </p>
         </section>
@@ -665,7 +665,7 @@ export default function BusinessDetail() {
               return (
                 <li
                   key={`ofrece-${i}`}
-                  className="flex items-start gap-3 rounded-xl border border-borde bg-white px-3 py-2.5 text-sm font-normal text-tinta/80 shadow-sm"
+                  className="flex items-start gap-3 rounded-xl border border-[#EEF2F7] bg-white px-3 py-2.5 text-sm font-medium text-[#334155] shadow-sm"
                 >
                   <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-azul-600" />
                   <span>{a.texto}</span>
@@ -682,10 +682,10 @@ export default function BusinessDetail() {
           <h2 className="text-lg font-bold text-marino">{t('ficha.practical_info')}</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {schedule && (
-              <div className="flex items-start gap-3 rounded-xl border border-borde bg-white p-4 shadow-sm">
+              <div className="flex items-start gap-3 rounded-xl border border-[#EEF2F7] bg-white p-4 shadow-sm">
                 <CalendarCheck size={20} aria-hidden className="mt-0.5 shrink-0 text-azul" />
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-texto-suave">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#334155]">
                     {t('ficha.check_in_out')}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-marino">{schedule}</p>
@@ -693,10 +693,10 @@ export default function BusinessDetail() {
               </div>
             )}
             {Number(business.capacity ?? 0) > 0 && (
-              <div className="flex items-start gap-3 rounded-xl border border-borde bg-white p-4 shadow-sm">
+              <div className="flex items-start gap-3 rounded-xl border border-[#EEF2F7] bg-white p-4 shadow-sm">
                 <Users size={20} aria-hidden className="mt-0.5 shrink-0 text-azul" />
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-texto-suave">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#334155]">
                     {t('ficha.capacity')}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-marino">
@@ -747,7 +747,7 @@ export default function BusinessDetail() {
           )}
           {detalles && (
             <>
-              <p className="mt-4 text-xs font-extrabold uppercase tracking-wide text-azul/70">
+              <p className="mt-4 text-xs font-extrabold uppercase tracking-wide text-[#334155]">
                 Detalles de la experiencia
               </p>
               <p className="mt-1 leading-relaxed text-tinta/75">{detalles}</p>
@@ -787,7 +787,7 @@ export default function BusinessDetail() {
             <div className="absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-1 rounded-xl bg-white/90 px-4 py-3 text-center shadow">
                 <MapPin size={22} aria-hidden className="text-azul" />
-                <p className="text-sm font-bold text-azul">
+                <p className="text-sm font-bold text-marino">
                   {business.municipality}, {business.province}
                 </p>
                 <p className="text-xs text-tinta/60">La ubicación exacta se comparte al confirmar la solicitud</p>
@@ -821,7 +821,7 @@ export default function BusinessDetail() {
               /* El nombre sale siempre de la columna de la reseña, sin joins. */
               const nombre = (r.author_name ?? '').trim();
               return (
-              <li key={r.id} className="rounded-2xl border border-borde bg-white p-4 shadow-sm">
+              <li key={r.id} className="rounded-2xl border border-[#EEF2F7] bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-3">
                   <ProfileAvatar
                     avatarUrl={autorId ? reviewerAvatars[autorId] ?? null : null}
@@ -830,13 +830,13 @@ export default function BusinessDetail() {
                     upload={false}
                   />
                   <div>
-                    <p className="text-sm font-semibold text-azul">{nombre || 'Visitante'}</p>
+                    <p className="text-sm font-bold text-marino">{nombre || 'Visitante'}</p>
                     <div className="flex items-center gap-0.5 text-dorado" aria-label={`${r.rating} de 5`}>
                       {Array.from({ length: 5 }, (_, i) => (
                         <Star key={i} size={13} className={i < r.rating ? 'fill-dorado' : 'opacity-25'} />
                       ))}
                     </div>
-                    <p className="mt-1.5 text-sm text-tinta/80">{r.comment || 'Reseña breve'}</p>
+                    <p className="mt-1.5 text-sm font-medium text-[#334155]">{r.comment || 'Reseña breve'}</p>
                   </div>
                 </div>
               </li>

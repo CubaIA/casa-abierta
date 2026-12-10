@@ -88,13 +88,11 @@ export function BusinessCard({
 
   return (
     <article
-      className={`group relative ${width} ${
-        featured ? 'rounded-[1.15rem] border-2 border-yellow-500 p-1.5' : 'rounded-2xl border border-borde bg-white p-1.5 shadow-sm'
-      } ${className}`}
+      className={`group relative ${width} overflow-hidden rounded-2xl border border-[#EEF2F7] bg-white shadow-[0_2px_10px_rgba(15,42,74,0.05)] transition hover:shadow-[0_12px_28px_rgba(15,42,74,0.10)] ${className}`}
     >
       {/* Imagen 4:3 con bordes redondeados: el contenedor manda la proporción
           y la foto solo se recorta (cover), nunca se estira ni se amplía. */}
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-arena">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-arena">
         <Link href={href} aria-label={`Ver ${business.name}`} className="absolute inset-0 block">
           {photoSrc ? (
             <img
@@ -120,7 +118,7 @@ export function BusinessCard({
         </Link>
 
         {/* Marco postal: franja crema con el pie de foto y los servicios. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 rounded-b-2xl border-t border-borde bg-white/95 px-3 py-2 backdrop-blur-[2px]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white/95 px-3 py-2 backdrop-blur-[2px]">
           <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-tinta/85">
             {experiencia ? (
               <Info size={12} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
@@ -139,7 +137,7 @@ export function BusinessCard({
 
         {business.lgbt_friendly && (
           <span
-            className={`pointer-events-none absolute left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-azul ${
+            className={`pointer-events-none absolute left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-marino ${
               featured ? 'top-10' : 'top-3'
             }`}
           >
@@ -163,61 +161,63 @@ export function BusinessCard({
         )}
       </div>
 
-      {/* Título, precio y calificación */}
-      <Link href={href} className="mt-2.5 block focus:outline-none">
-        <h3 className="truncate font-bold leading-snug text-marino group-hover:underline">{business.name}</h3>
-        <p className="mt-0.5 flex w-full items-center gap-1 truncate text-sm text-texto-suave">
-          <MapPin size={12} aria-hidden className="shrink-0" />
-          {business.municipality}, {business.province}
-        </p>
-      </Link>
+      <div className="px-3.5 pb-3.5 pt-2.5">
+        {/* Título, precio y calificación */}
+        <Link href={href} className="block focus:outline-none">
+          <h3 className="truncate font-bold leading-snug text-marino group-hover:underline">{business.name}</h3>
+          <p className="mt-0.5 flex w-full items-center gap-1 truncate text-[13px] font-bold text-[#334155]">
+            <MapPin size={12} aria-hidden className="shrink-0" />
+            {business.municipality}, {business.province}
+          </p>
+        </Link>
 
-      {chipsVisibles.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5">
-          {chipsVisibles.map(({ key, texto, Icono }) => (
-            <li
-              key={key}
-              className="inline-flex items-center gap-1 rounded-full bg-azul-200/60 px-2 py-0.5 text-[11px] font-semibold text-azul-700"
-            >
-              <Icono size={11} aria-hidden />
-              {texto}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p className="mt-2 truncate text-sm text-texto-suave">
-        {price ? (
-          <>
-            {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
-            {unit ? t('card.per_room_night') : ''}
-          </>
-        ) : (
-          <span className="font-bold text-marino">{String(t('ficha.price_on_request'))}</span>
+        {chipsVisibles.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {chipsVisibles.map(({ key, texto, Icono }) => (
+              <li
+                key={key}
+                className="inline-flex items-center gap-1 rounded-full bg-[#F1F5FF] px-2.5 py-1 text-[11px] font-bold text-marino"
+              >
+                <Icono size={11} aria-hidden />
+                {texto}
+              </li>
+            ))}
+          </ul>
         )}
-      </p>
-      {(rating !== null || resenas > 0) && (
-        <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-texto-suave">
-          <Star size={12} className="shrink-0 fill-yellow-400 text-yellow-400" aria-hidden />
-          <span className="font-semibold">{rating !== null ? rating.toFixed(2) : ''}</span>
-          {resenas > 0 && (
-            <span
-              className="inline-flex shrink-0 items-center gap-0.5"
-              aria-label={`${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`}
-            >
-              <MessageCircle size={12} aria-hidden className="shrink-0" />
-              {resenas}
-            </span>
+
+        <p className="mt-2 truncate text-[13px] font-bold text-[#334155]">
+          {price ? (
+            <>
+              {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
+              {unit ? t('card.per_room_night') : ''}
+            </>
+          ) : (
+            <span className="font-bold text-marino">{String(t('ficha.price_on_request'))}</span>
           )}
         </p>
-      )}
+        {(rating !== null || resenas > 0) && (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-bold text-[#334155]">
+            <Star size={12} className="shrink-0 fill-yellow-400 text-yellow-400" aria-hidden />
+            <span className="font-bold">{rating !== null ? rating.toFixed(2) : ''}</span>
+            {resenas > 0 && (
+              <span
+                className="inline-flex shrink-0 items-center gap-0.5"
+                aria-label={`${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`}
+              >
+                <MessageCircle size={12} aria-hidden className="shrink-0" />
+                {resenas}
+              </span>
+            )}
+          </p>
+        )}
 
-      <Link
-        href={`/reservar/${business.id}`}
-        className="mt-2.5 inline-flex w-full items-center justify-center rounded-xl bg-azul px-4 py-2 text-sm font-bold text-white transition hover:bg-azul-600"
-      >
-        {t('card.request_booking')}
-      </Link>
+        <Link
+          href={`/reservar/${business.id}`}
+          className="mt-2.5 inline-flex w-full items-center justify-center rounded-xl bg-azul px-4 py-2 text-sm font-bold text-white transition hover:bg-azul-600"
+        >
+          {t('card.request_booking')}
+        </Link>
+      </div>
     </article>
   );
 }

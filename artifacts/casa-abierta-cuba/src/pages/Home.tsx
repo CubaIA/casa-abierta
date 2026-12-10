@@ -172,7 +172,7 @@ export default function Home() {
           <div className="mt-6 max-w-2xl">
             <Link
               href="/alojamientos?utm_source=portada&utm_medium=boton"
-              className="wallpaper-ink button-primary w-full justify-center !px-7 !py-4 text-base shadow-[0_14px_36px_rgba(9,25,45,0.45)] sm:w-auto"
+              className="wallpaper-ink button-primary w-full justify-center !px-7 !py-4 !font-extrabold text-base shadow-[0_14px_36px_rgba(9,25,45,0.45)] sm:w-auto"
             >
               Ver casas verificadas
               <span aria-hidden>→</span>
@@ -182,7 +182,7 @@ export default function Home() {
               href={whatsappLink(SUPPORT_WHATSAPP, MENSAJE_VIAJE)}
               target="_blank"
               rel="noopener noreferrer"
-              className="wallpaper-ink mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-azul bg-[#25D366] px-7 py-4 text-base font-bold text-white shadow-[0_14px_36px_rgba(9,25,45,0.28)] transition hover:bg-[#1EBE5A] sm:w-auto"
+              className="wallpaper-ink mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-azul bg-[#25D366] px-7 py-4 text-base font-extrabold text-white shadow-[0_14px_36px_rgba(9,25,45,0.28)] transition hover:bg-[#1EBE5A] sm:w-auto"
             >
               <IconoWhatsApp />
               Cuéntanos tu viaje por WhatsApp
