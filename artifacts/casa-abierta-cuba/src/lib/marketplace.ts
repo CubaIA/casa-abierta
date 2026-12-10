@@ -535,6 +535,38 @@ export async function getBusiness(id: string): Promise<Business | null> {
 }
 
 /**
+ * Id de un negocio a partir de su slug, para los enlaces cortos `/r/:slug`.
+ *
+ * Devuelve `null` cuando el slug no existe (enlace viejo o mal escrito). No
+ * filtra por estado: el enlace sigue mostrando la misma página de reserva que
+ * `/reservar/:id`, que ya decide qué se puede ver.
+ */
+export async function getBusinessIdBySlug(slug: string): Promise<string | null> {
+  const pedido = (slug ?? '').trim();
+  if (!pedido) return null;
+  const candidatos = Array.from(new Set([pedido, pedido.toLowerCase()]));
+
+  if (supabase) {
+    for (const candidato of candidatos) {
+      const { data, error } = await supabase
+        .from('businesses')
+        .select('id')
+        .eq('slug', candidato)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const id = (data as { id?: string } | null)?.id;
+      if (id) return id;
+    }
+    return null;
+  }
+
+  const b = loadStore().businesses.find(
+    (x) => candidatos.includes((x.slug ?? '').trim()) || candidatos.includes((x.slug ?? '').trim().toLowerCase()),
+  );
+  return b ? b.id : null;
+}
+
+/**
  * WhatsApp del negocio para el botón de contacto directo (best-effort).
  *
  * La migración 001 revoca `select (phone, email)` de `businesses` para

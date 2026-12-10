@@ -48,6 +48,11 @@
     "err_guests": "Enter between 1 and 20 people.",
     "err_send": "We could not send the request. Please try again."
   },
+  "reserva_corta": {
+    "invalid_title": "Invalid link",
+    "invalid_text": "This link does not exist or is no longer active. You can keep exploring the stays from the home page.",
+    "go_home": "Go to the home page"
+  },
   "ficha": {
     "view_all_photos": "See all photos ({{count}})",
     "price_from": "From",

@@ -70,8 +70,18 @@ const FORMULARIO_INICIAL: Formulario = {
 };
 
 export default function Reservar() {
+  return <FormularioReserva />;
+}
+
+/**
+ * Mismo formulario, con el id ya resuelto por propiedad.
+ *
+ * Lo usa el enlace corto `/r/:slug`: muestra esta misma página sin cambiar la
+ * URL del navegador. En `/reservar/:id` el id se lee de la ruta.
+ */
+export function FormularioReserva({ businessId }: { businessId?: string } = {}) {
   const params = useParams<{ id: string }>();
-  const id = params?.id ?? '';
+  const id = businessId ?? params?.id ?? '';
   const { t } = useTranslation();
 
   const [business, setBusiness] = useState<Business | null>(null);

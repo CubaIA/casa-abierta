@@ -51,6 +51,11 @@
     "err_guests": "Indica entre 1 y 20 personas.",
     "err_send": "No se pudo enviar la solicitud. Inténtalo de nuevo."
   },
+  "reserva_corta": {
+    "invalid_title": "Enlace no válido",
+    "invalid_text": "Este enlace no existe o ya no está activo. Puedes seguir explorando los alojamientos desde la página de inicio.",
+    "go_home": "Ir a la página de inicio"
+  },
   "ficha": {
     "view_all_photos": "Ver todas las fotos ({{count}})",
     "price_from": "Desde",
