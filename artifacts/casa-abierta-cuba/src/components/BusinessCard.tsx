@@ -1,10 +1,10 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'wouter';
-import { Heart, ImageOff, Info, MapPin, MessageCircle, Star } from 'lucide-react';
+import { Heart, ImageOff, Info, MapPin, MessageCircle, ShowerHead, Snowflake, Star, Users, Waves } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { Business } from '@/lib/types';
 import { firstPhoto, photoTransform } from '@/lib/images';
 import { SelloVerificado } from './SelloVerificado';
-import { IconosServicios } from './IconosServicios';
 
 /** Precio legible para las tarjetas ("$12 USD"). */
 export function formatPrice(business: Business): string | null {
@@ -38,6 +38,7 @@ export function BusinessCard({
   layout = 'carousel',
   className = '',
 }: BusinessCardProps) {
+  const { t } = useTranslation();
   // Portada: SIEMPRE la primera foto válida del arreglo (images[0]).
   const photo = firstPhoto(business);
   // Se sirve la transformación de Storage a 400 px para no bajar la foto
@@ -62,6 +63,22 @@ export function BusinessCard({
   const experiencia = (business.experience_details ?? '').trim();
   const pieFoto = experiencia || `${business.municipality}, ${business.province}`;
   const width = layout === 'grid' ? 'w-full' : 'w-[68vw] max-w-[280px] shrink-0 snap-start sm:w-64';
+  // Chips azules: solo datos reales del alojamiento, máximo tres.
+  const chips: Array<{ key: string; texto: string; Icono: typeof Users }> = [];
+  const capacidad = Number(business.capacity ?? 0);
+  if (Number.isFinite(capacidad) && capacidad > 0) {
+    chips.push({ key: 'capacidad', texto: t('card.capacity', { count: capacidad }), Icono: Users });
+  }
+  if (business.has_ac === true) {
+    chips.push({ key: 'ac', texto: t('card.ac'), Icono: Snowflake });
+  }
+  if (business.has_private_bath === true) {
+    chips.push({ key: 'bano', texto: t('card.private_bath'), Icono: ShowerHead });
+  }
+  if (business.has_pool === true) {
+    chips.push({ key: 'piscina', texto: t('card.pool'), Icono: Waves });
+  }
+  const chipsVisibles = chips.slice(0, 3);
 
   function onHeart(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
@@ -77,7 +94,7 @@ export function BusinessCard({
     >
       {/* Imagen 4:3 con bordes redondeados: el contenedor manda la proporción
           y la foto solo se recorta (cover), nunca se estira ni se amplía. */}
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-azul-700">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-arena">
         <Link href={href} aria-label={`Ver ${business.name}`} className="absolute inset-0 block">
           {photoSrc ? (
             <img
@@ -96,7 +113,7 @@ export function BusinessCard({
               }}
             />
           ) : (
-            <span className="grid h-full w-full place-items-center text-white/70">
+            <span             className="grid h-full w-full place-items-center text-azul/40">
               <ImageOff size={34} aria-hidden />
             </span>
           )}
@@ -112,7 +129,6 @@ export function BusinessCard({
             )}
             <span className="line-clamp-1">{pieFoto}</span>
           </p>
-          <IconosServicios business={business} size={13} className="mt-1.5" />
         </div>
 
         {featured && (
@@ -149,28 +165,44 @@ export function BusinessCard({
 
       {/* Título, precio y calificación */}
       <Link href={href} className="mt-2.5 block focus:outline-none">
-        <h3 className="truncate font-bold leading-snug text-azul group-hover:underline">{business.name}</h3>
-        <p className="mt-0.5 flex w-full items-center gap-1 truncate text-sm text-tinta/60">
+        <h3 className="truncate font-bold leading-snug text-marino group-hover:underline">{business.name}</h3>
+        <p className="mt-0.5 flex w-full items-center gap-1 truncate text-sm text-texto-suave">
           <MapPin size={12} aria-hidden className="shrink-0" />
           {business.municipality}, {business.province}
         </p>
-        <p className="mt-1 flex items-center gap-1 truncate text-sm text-tinta/75">
-          {price ? (
-            <>
-              <span className="font-bold text-tinta">{price}</span>
-              {unit ? <span>{unit}</span> : null}
-            </>
-          ) : (
-            <span className="font-bold text-tinta">Precio a consultar</span>
-          )}
-          <span aria-hidden className="text-tinta/40">
-            ·
-          </span>
-          <Star size={12} className="shrink-0 fill-tinta/80" aria-hidden />
-          <span className="font-semibold text-tinta">{rating !== null ? rating.toFixed(2) : ''}</span>
+      </Link>
+
+      {chipsVisibles.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {chipsVisibles.map(({ key, texto, Icono }) => (
+            <li
+              key={key}
+              className="inline-flex items-center gap-1 rounded-full bg-azul-200/60 px-2 py-0.5 text-[11px] font-semibold text-azul-700"
+            >
+              <Icono size={11} aria-hidden />
+              {texto}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-2 truncate text-sm text-texto-suave">
+        {price ? (
+          <>
+            {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
+            {unit ? t('card.per_room_night') : ''}
+          </>
+        ) : (
+          <span className="font-bold text-marino">{String(t('ficha.price_on_request'))}</span>
+        )}
+      </p>
+      {(rating !== null || resenas > 0) && (
+        <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-texto-suave">
+          <Star size={12} className="shrink-0 fill-yellow-400 text-yellow-400" aria-hidden />
+          <span className="font-semibold">{rating !== null ? rating.toFixed(2) : ''}</span>
           {resenas > 0 && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 text-tinta/60"
+              className="inline-flex shrink-0 items-center gap-0.5"
               aria-label={`${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`}
             >
               <MessageCircle size={12} aria-hidden className="shrink-0" />
@@ -178,6 +210,13 @@ export function BusinessCard({
             </span>
           )}
         </p>
+      )}
+
+      <Link
+        href={`/reservar/${business.id}`}
+        className="mt-2.5 inline-flex w-full items-center justify-center rounded-xl bg-azul px-4 py-2 text-sm font-bold text-white transition hover:bg-azul-600"
+      >
+        {t('card.request_booking')}
       </Link>
     </article>
   );

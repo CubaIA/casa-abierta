@@ -560,7 +560,7 @@ export default function BusinessDetail() {
       {/* Información principal                                       */}
       {/* ---------------------------------------------------------- */}
       <div className="mt-5">
-        <h1 className="text-2xl font-bold text-tinta sm:text-3xl">{business.name || 'Negocio'}</h1>
+        <h1 className="text-2xl font-bold text-marino sm:text-3xl">{business.name || 'Negocio'}</h1>
         {lugar && (
           <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-tinta/70">
             <MapPin size={15} aria-hidden className="shrink-0 text-verde-700" />
@@ -579,8 +579,8 @@ export default function BusinessDetail() {
           )}
           {/* Sin reseñas no se anuncia «Nuevo»: solo se pinta la puntuación. */}
           {avg !== null && (
-            <span className="inline-flex items-center gap-1 font-bold text-tinta">
-              <Star size={14} className="fill-tinta" aria-hidden />
+            <span className="inline-flex items-center gap-1 font-bold text-marino">
+              <Star size={14} className="fill-yellow-400 text-yellow-400" aria-hidden />
               {avg.toFixed(2)}
             </span>
           )}
@@ -648,7 +648,7 @@ export default function BusinessDetail() {
       {/* Descripción. */}
       {descripcionFicha && (
         <section className="mt-6">
-          <h2 className="text-lg font-bold text-tinta">{t('ficha.about')}</h2>
+          <h2 className="text-lg font-bold text-marino">{t('ficha.about')}</h2>
           <p className="mt-2 whitespace-pre-line text-base font-normal leading-relaxed text-tinta/80">
             {descripcionFicha}
           </p>
@@ -658,7 +658,7 @@ export default function BusinessDetail() {
       {/* Lo que ofrece: cuadrícula de dos columnas, sin duplicados. */}
       {amenidades.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-lg font-bold text-tinta">{t('ficha.what_it_offers')}</h2>
+          <h2 className="text-lg font-bold text-marino">{t('ficha.what_it_offers')}</h2>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {amenidades.map((a, i) => {
               const Icon = iconoDeAmenidad(a);
@@ -676,11 +676,36 @@ export default function BusinessDetail() {
         </section>
       )}
 
-      {/* Información práctica: solo si hay horario guardado. */}
-      {schedule && (
-        <section className="mt-6 rounded-xl border border-borde bg-white p-4 shadow-sm">
-          <h2 className="text-base font-bold text-tinta">{t('ficha.practical_info')}</h2>
-          <p className="mt-1 text-sm font-normal text-tinta/80">{schedule}</p>
+      {/* Información práctica: tarjetas con icono y solo los datos reales. */}
+      {(schedule || Number(business.capacity ?? 0) > 0) && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold text-marino">{t('ficha.practical_info')}</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {schedule && (
+              <div className="flex items-start gap-3 rounded-xl border border-borde bg-white p-4 shadow-sm">
+                <CalendarCheck size={20} aria-hidden className="mt-0.5 shrink-0 text-azul" />
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-texto-suave">
+                    {t('ficha.check_in_out')}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-marino">{schedule}</p>
+                </div>
+              </div>
+            )}
+            {Number(business.capacity ?? 0) > 0 && (
+              <div className="flex items-start gap-3 rounded-xl border border-borde bg-white p-4 shadow-sm">
+                <Users size={20} aria-hidden className="mt-0.5 shrink-0 text-azul" />
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-texto-suave">
+                    {t('ficha.capacity')}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-marino">
+                    {business.capacity} {t('ficha.guests')}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -761,7 +786,7 @@ export default function BusinessDetail() {
             />
             <div className="absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-1 rounded-xl bg-white/90 px-4 py-3 text-center shadow">
-                <MapPin size={22} aria-hidden className="text-terracota-600" />
+                <MapPin size={22} aria-hidden className="text-azul" />
                 <p className="text-sm font-bold text-azul">
                   {business.municipality}, {business.province}
                 </p>
@@ -777,12 +802,12 @@ export default function BusinessDetail() {
       {/* ---------------------------------------------------------- */}
       <section className="mt-8" aria-label="Reseñas">
         {avatarLoadError && (
-          <p className="mb-2 text-xs text-terracota-700" role="status">
+          <p className="mb-2 text-xs text-red-600" role="status">
             No se pudieron cargar algunas fotos de los reseñantes.
           </p>
         )}
         <h2 className="inline-flex items-center gap-2 text-lg font-bold text-tinta">
-          <Star size={18} className="fill-azul text-azul" aria-hidden />
+          <Star size={18} className="fill-yellow-400 text-yellow-400" aria-hidden />
           {reviews.length > 0
             ? `${avg !== null ? `${avg.toFixed(2)} · ` : ''}${reviews.length} reseña${reviews.length === 1 ? '' : 's'}`
             : 'Reseñas'}
@@ -961,7 +986,7 @@ function Desplegable({
 }) {
   return (
     <details className="group py-4" open={abierto}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-extrabold text-azul">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-extrabold text-marino">
         <span className="inline-flex items-center gap-2">
           <ShieldCheck size={17} aria-hidden className="text-azul-600" />
           {titulo}

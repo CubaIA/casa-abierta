@@ -99,7 +99,7 @@ export default function Faq() {
         ))}
       </div>
 
-      <aside className="mt-8 rounded-2xl border border-dorado/60 bg-crema/60 p-5">
+      <aside className="mt-8 rounded-2xl border border-azul-200 bg-arena p-5">
         <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-azul">
           <Sun size={18} aria-hidden className="text-azul" /> Antes de reservar en Cuba
         </h2>

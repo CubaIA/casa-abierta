@@ -64,10 +64,10 @@ export function SectionPage({ section, count = null, children }: SectionPageProp
               <Icon size={22} aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-azul">
+              <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-texto-suave">
                 {section.kicker}
               </p>
-              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-azul sm:text-4xl lg:text-5xl">
+              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-marino sm:text-4xl lg:text-5xl">
                 {section.title}
               </h1>
             </div>

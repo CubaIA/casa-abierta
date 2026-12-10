@@ -53,6 +53,22 @@
     "invalid_text": "This link does not exist or is no longer active. You can keep exploring the stays from the home page.",
     "go_home": "Go to the home page"
   },
+  "home": {
+    "popular_kicker": "Explore by province",
+    "popular_title": "Popular destinations",
+    "popular_subtitle": "Homes published by local hosts in each province.",
+    "popular_houses_one": "{{count}} home",
+    "popular_houses_other": "{{count}} homes"
+  },
+  "card": {
+    "from": "From",
+    "per_room_night": "per room / night",
+    "request_booking": "Request a booking",
+    "capacity": "{{count}} guests",
+    "ac": "Air conditioning",
+    "private_bath": "Private bathroom",
+    "pool": "Pool"
+  },
   "ficha": {
     "view_all_photos": "See all photos ({{count}})",
     "price_from": "From",
@@ -63,6 +79,9 @@
     "about": "About this place",
     "what_it_offers": "What it offers",
     "practical_info": "Practical information",
+    "check_in_out": "Check-in and check-out",
+    "capacity": "Capacity",
+    "guests": "guests",
     "languages": "Languages",
     "set_cover": "Use as cover photo",
     "no_photos": "No photos available"

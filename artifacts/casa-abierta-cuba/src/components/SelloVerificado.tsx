@@ -50,7 +50,7 @@ export function SelloVerificado({ verified, variant = 'compact', className = '' 
         href={HREF_SELLO}
         aria-label={ARIA_SELLO}
         title={ARIA_SELLO}
-        className={`inline-flex items-center gap-2 rounded-full border border-dorado bg-gradient-to-r from-verde-700 via-verde-600 to-verde-500 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-white shadow-md shadow-verde-700/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul sm:text-sm ${className}`}
+        className={`inline-flex items-center gap-2 rounded-full border border-white/40 bg-gradient-to-r from-verde-700 via-verde-600 to-verde-500 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-white shadow-md shadow-verde-700/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul sm:text-sm ${className}`}
       >
         <span aria-hidden className="text-azul">
           ✓

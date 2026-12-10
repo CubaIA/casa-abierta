@@ -56,6 +56,22 @@
     "invalid_text": "Este enlace no existe o ya no está activo. Puedes seguir explorando los alojamientos desde la página de inicio.",
     "go_home": "Ir a la página de inicio"
   },
+  "home": {
+    "popular_kicker": "Explora por provincia",
+    "popular_title": "Destinos populares",
+    "popular_subtitle": "Casas publicadas por anfitriones locales en cada provincia.",
+    "popular_houses_one": "{{count}} casa",
+    "popular_houses_other": "{{count}} casas"
+  },
+  "card": {
+    "from": "Desde",
+    "per_room_night": "por habitación / noche",
+    "request_booking": "Solicitar reserva",
+    "capacity": "{{count}} huéspedes",
+    "ac": "Aire acondicionado",
+    "private_bath": "Baño privado",
+    "pool": "Piscina"
+  },
   "ficha": {
     "view_all_photos": "Ver todas las fotos ({{count}})",
     "price_from": "Desde",
@@ -66,6 +82,9 @@
     "about": "Sobre este lugar",
     "what_it_offers": "Lo que ofrece",
     "practical_info": "Información práctica",
+    "check_in_out": "Llegada y salida",
+    "capacity": "Capacidad",
+    "guests": "huéspedes",
     "languages": "Idiomas",
     "set_cover": "Usar como portada",
     "no_photos": "Sin fotos disponibles"

@@ -182,7 +182,7 @@ export function Layout({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/entrar"
-                className="ml-2 inline-flex items-center gap-1 rounded-full bg-dorado px-3.5 py-1.5 text-sm font-bold text-azul-700 hover:brightness-95"
+                className="ml-2 inline-flex items-center gap-1 rounded-full bg-azul px-3.5 py-1.5 text-sm font-bold text-white hover:bg-azul-600"
               >
                 <User size={14} /> {t('nav.login')}
               </Link>
@@ -250,7 +250,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   href={hostCta.href}
                   onClick={() => setOpen(false)}
                   aria-current={location === hostCta.href ? 'page' : undefined}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-dorado px-4 py-3 text-center text-sm font-extrabold text-azul-700 shadow-lg transition hover:brightness-95"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-azul px-4 py-3 text-center text-sm font-extrabold text-white shadow-lg transition hover:bg-azul-600"
                 >
                   <User size={18} aria-hidden /> {t(hostCta.key)}
                 </Link>
@@ -382,7 +382,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Link
                   href="/entrar"
                   onClick={() => setOpen(false)}
-                  className="inline-flex items-center justify-center gap-1 rounded-full bg-dorado px-3 py-2 text-sm font-bold text-azul-700 hover:brightness-95"
+                  className="inline-flex items-center justify-center gap-1 rounded-full bg-azul px-3 py-2 text-sm font-bold text-white hover:bg-azul-600"
                 >
                   <User size={14} aria-hidden /> {t('nav.login')}
                 </Link>
@@ -500,7 +500,7 @@ function Footer() {
           <div className="relative overflow-hidden rounded-3xl border border-borde bg-white p-5 shadow-sm sm:p-7">
             <span
               aria-hidden
-              className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-dorado via-terracota-500 to-verde-500"
+              className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-azul-300 via-azul to-azul-700"
             />
             <p className="pl-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-azul">
               Nuestra Historia
@@ -509,7 +509,7 @@ function Footer() {
               id="nuestra-historia"
               className="mt-1 flex items-center gap-2 pl-2 text-2xl font-extrabold text-azul sm:text-3xl"
             >
-              <Heart size={22} aria-hidden className="fill-terracota-500 text-terracota-500" />
+              <Heart size={22} aria-hidden className="fill-azul text-azul" />
               Una idea que nace en Cuba
             </h2>
             <div className="mt-3 max-w-3xl space-y-3 pl-2 text-sm leading-relaxed text-texto-suave sm:text-base">

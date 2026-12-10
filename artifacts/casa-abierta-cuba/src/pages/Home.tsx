@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
+import { useTranslation } from 'react-i18next';
 import { BusinessGrid } from '@/components/BusinessGrid';
 import { Heart, Menu, Search, Sparkles } from 'lucide-react';
 import { CATALOG_IMAGES, FILTROS, filterBusinesses, ordenarPorPremium, resultsTitle } from '@/lib/catalog';
@@ -67,6 +68,7 @@ function destacadosPortada(lista: Business[]): Business[] {
  */
 
 export default function Home() {
+  const { t } = useTranslation();
   const { businesses, error: catalogError } = useCatalog();
   const { favoritos, error: favoritesError, toggle: onToggleFavorite } = useFavorites();
   const [q, setQ] = useState('');
@@ -103,6 +105,22 @@ export default function Home() {
   const limite = verTodo ? destacados.length : cat === 'todo' && !inclusivo ? LIMITE_INICIO : LIMITE_CATEGORIA;
   const visibles = destacados.slice(0, limite);
 
+  /* Destinos populares: provincias con alojamientos reales. El número sale
+     del catálogo cargado, nunca de un texto fijo. */
+  const destinos = useMemo(() => {
+    const mapa = new Map<string, { province: string; count: number; foto: string | null }>();
+    for (const b of lista) {
+      if (!esAlojamiento(b)) continue;
+      const province = String(b.province ?? '').trim();
+      if (!province) continue;
+      const actual = mapa.get(province) ?? { province, count: 0, foto: null };
+      actual.count += 1;
+      if (!actual.foto) actual.foto = resolvePhotos(b)[0] ?? null;
+      mapa.set(province, actual);
+    }
+    return [...mapa.values()].sort((a, b) => b.count - a.count).slice(0, 6);
+  }, [lista]);
+
   function irAlCatalogo() {
     document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -138,10 +156,10 @@ export default function Home() {
         <div aria-hidden className="home-wallpaper__blend-bottom absolute inset-x-0 bottom-0 h-80 sm:h-96" />
 
         <div className="relative mx-auto w-full max-w-5xl px-5 pt-8 sm:pt-12">
-          <p className="wallpaper-ink text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-azul">
+          <p className="wallpaper-ink text-[0.72rem] font-extrabold uppercase tracking-[0.18em] text-texto-suave">
             Una puerta abierta a Cuba
           </p>
-          <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-azul sm:text-5xl lg:text-6xl">
+          <h1 className="wallpaper-ink mt-3 max-w-3xl text-4xl font-extrabold leading-[1.05] text-marino sm:text-5xl lg:text-6xl">
             Descubre Cuba con quienes <span className="text-azul">la viven</span>.
           </h1>
           <p className="wallpaper-ink mt-4 max-w-xl text-base text-tinta sm:text-lg">
@@ -202,7 +220,7 @@ export default function Home() {
               <button
                 type="submit"
                 aria-label="Buscar"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-terracota-600 text-white transition hover:bg-terracota-700"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-azul text-white transition hover:bg-azul-600"
               >
                 <Search size={18} aria-hidden />
               </button>
@@ -211,7 +229,7 @@ export default function Home() {
 
           {/* Aviso del menú: registro, sesión y todas las categorías */}
           <p className="wallpaper-ink mt-3 flex max-w-2xl items-start gap-2 px-2 text-[12.5px] leading-snug text-texto-suave sm:px-0">
-            <Menu size={14} aria-hidden className="mt-0.5 shrink-0 text-dorado" />
+            <Menu size={14} aria-hidden className="mt-0.5 shrink-0 text-azul" />
             <span>
               Abre el menú para registrarte, iniciar sesión o explorar todas las categorías.
             </span>
@@ -282,6 +300,55 @@ export default function Home() {
       </section>
 
       {/* ---------------------------------------------------------- */}
+      {/* Destinos populares: una tarjeta por provincia con el número   */}
+      {/* real de casas publicadas.                                    */}
+      {/* ---------------------------------------------------------- */}
+      {destinos.length > 0 && (
+        <section className="mx-auto w-full max-w-6xl px-4 pb-2 pt-12 sm:pt-16">
+          <p className="section-kicker">{t('home.popular_kicker')}</p>
+          <h2 className="text-2xl font-extrabold text-marino sm:text-3xl">{t('home.popular_title')}</h2>
+          <p className="mt-2 text-sm text-texto-suave">{t('home.popular_subtitle')}</p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {destinos.map((destino) => (
+              <li key={destino.province}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ(destino.province);
+                    setCat('todo');
+                    setInclusivo(false);
+                    irAlCatalogo();
+                  }}
+                  className="group relative block h-44 w-full overflow-hidden rounded-2xl border border-borde bg-azul-200 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  {destino.foto ? (
+                    <img
+                      src={destino.foto}
+                      alt=""
+                      aria-hidden
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  ) : null}
+                  <span
+                    aria-hidden
+                    className="absolute inset-0 bg-gradient-to-t from-[#0F2A4A]/85 via-[#0F2A4A]/25 to-transparent"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 p-4">
+                    <span className="block text-lg font-extrabold text-white">{destino.province}</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-white/85">
+                      {t('home.popular_houses', { count: destino.count })}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ---------------------------------------------------------- */}
       {/* Resultados: como mucho 8 lugares en "Todo" y 12 por categoría */}
       {/* ---------------------------------------------------------- */}
       <section
@@ -290,10 +357,11 @@ export default function Home() {
       >
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="text-xl font-extrabold text-azul sm:text-2xl">
+            <p className="section-kicker">{hayFiltro ? 'Catálogo' : 'Alojamientos y servicios'}</p>
+            <h2 className="text-2xl font-extrabold text-marino sm:text-3xl">
               {hayFiltro ? resultsTitle(filtros) : 'Destacados en Cuba'}
             </h2>
-            <p className="mt-0.5 text-sm text-tinta/60">
+            <p className="mt-1 text-sm text-texto-suave">
               {businesses === null
                 ? 'Cargando publicaciones…'
                 : `${filtrados.length} ${filtrados.length === 1 ? 'lugar disponible' : 'lugares disponibles'}`}
