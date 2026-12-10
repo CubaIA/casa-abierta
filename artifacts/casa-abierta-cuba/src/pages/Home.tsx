@@ -172,7 +172,7 @@ export default function Home() {
           <div className="mt-6 max-w-2xl">
             <Link
               href="/alojamientos?utm_source=portada&utm_medium=boton"
-              className="wallpaper-ink button-primary w-full justify-center !px-7 !py-4 !font-extrabold text-base shadow-[0_14px_36px_rgba(9,25,45,0.45)] sm:w-auto"
+              className="wallpaper-ink button-primary w-full justify-center !bg-white !px-7 !py-4 !font-extrabold text-base !text-azul shadow-[0_14px_36px_rgba(9,25,45,0.45)] transition hover:!bg-[#F1F5FF] sm:w-auto"
             >
               Ver casas verificadas
               <span aria-hidden>→</span>
