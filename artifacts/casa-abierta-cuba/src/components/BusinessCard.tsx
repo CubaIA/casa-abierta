@@ -1,21 +1,10 @@
-import { useMemo, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'wouter';
-import { Heart, ImageOff, MapPin, Star } from 'lucide-react';
+import { Heart, ImageOff, Info, MapPin, MessageCircle, ShowerHead, Snowflake, Star, Users, Waves } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { Business } from '@/lib/types';
-import { firstPhoto } from '@/lib/images';
+import { firstPhoto, photoTransform } from '@/lib/images';
 import { SelloVerificado } from './SelloVerificado';
-
-/** Anti-caché: añade `?v=<timestamp>` a la URL de la foto para que el navegador
- *  descargue de nuevo la portada cuando cambia, en lugar de servir la anterior
- *  desde su caché. Se elimina cualquier `v=` previo para no acumular parámetros. */
-function conAntiCache(url: string): string {
-  const hashIndex = url.indexOf('#');
-  const hash = hashIndex >= 0 ? url.slice(hashIndex) : '';
-  const sinHash = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
-  const sinV = sinHash.replace(/([?&])v=[^&]*/g, '$1');
-  const base = sinV.endsWith('?') || sinV.endsWith('&') ? sinV.slice(0, -1) : sinV;
-  return `${base}${base.includes('?') ? '&' : '?'}v=${Date.now()}${hash}`;
-}
 
 /** Precio legible para las tarjetas ("$12 USD"). */
 export function formatPrice(business: Business): string | null {
@@ -49,17 +38,47 @@ export function BusinessCard({
   layout = 'carousel',
   className = '',
 }: BusinessCardProps) {
+  const { t } = useTranslation();
   // Portada: SIEMPRE la primera foto válida del arreglo (images[0]).
   const photo = firstPhoto(business);
-  // Recalcula el anti-caché solo cuando cambia la foto: así no se descarga
-  // de nuevo en cada render pero tampoco se queda la portada anterior.
-  const photoSrc = useMemo(() => (photo ? conAntiCache(photo) : null), [photo]);
+  // Se sirve la transformación de Storage a 400 px para no bajar la foto
+  // original. La URL es estable (sin parámetros aleatorios), así que el
+  // navegador y la CDN pueden cachearla. Si la transformación falla se vuelve
+  // a la URL original una sola vez.
+  const [transformFallida, setTransformFallida] = useState(false);
+  useEffect(() => {
+    setTransformFallida(false);
+  }, [photo]);
+  const photoSrc = photo ? (transformFallida ? photo : photoTransform(photo, 640, 70)) : null;
   const price = formatPrice(business);
   const unit = priceUnit(business);
   const rating = typeof business.rating === 'number' ? business.rating : null;
+  // Reseñas aprobadas que ya cuenta el catálogo (una sola consulta para toda
+  // la lista). Con 0 no se muestra nada.
+  const resenas = typeof business.review_count === 'number' ? business.review_count : 0;
   const href = `/negocio/${business.id}`;
   const featured = business.featured === true;
+  // Pie de foto: SOLO la experiencia contada por el anfitrión y, si no la hay,
+  // la ubicación. Nunca idiomas ni «ideal para» (esos campos no se leen aquí).
+  const experiencia = (business.experience_details ?? '').trim();
+  const pieFoto = experiencia || `${business.municipality}, ${business.province}`;
   const width = layout === 'grid' ? 'w-full' : 'w-[68vw] max-w-[280px] shrink-0 snap-start sm:w-64';
+  // Chips azules: solo datos reales del alojamiento, máximo tres.
+  const chips: Array<{ key: string; texto: string; Icono: typeof Users }> = [];
+  const capacidad = Number(business.capacity ?? 0);
+  if (Number.isFinite(capacidad) && capacidad > 0) {
+    chips.push({ key: 'capacidad', texto: t('card.capacity', { count: capacidad }), Icono: Users });
+  }
+  if (business.has_ac === true) {
+    chips.push({ key: 'ac', texto: t('card.ac'), Icono: Snowflake });
+  }
+  if (business.has_private_bath === true) {
+    chips.push({ key: 'bano', texto: t('card.private_bath'), Icono: ShowerHead });
+  }
+  if (business.has_pool === true) {
+    chips.push({ key: 'piscina', texto: t('card.pool'), Icono: Waves });
+  }
+  const chipsVisibles = chips.slice(0, 3);
 
   function onHeart(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
@@ -69,34 +88,46 @@ export function BusinessCard({
 
   return (
     <article
-      className={`group relative ${width} ${
-        featured ? 'rounded-[1.15rem] border-2 border-yellow-500 p-1.5' : ''
-      } ${className}`}
+      className={`group relative ${width} overflow-hidden rounded-2xl border border-[#EEF2F7] bg-white shadow-[0_2px_10px_rgba(15,42,74,0.05)] transition hover:shadow-[0_12px_28px_rgba(15,42,74,0.10)] ${className}`}
     >
-      {/* Imagen cuadrada con bordes redondeados */}
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-azul-700">
+      {/* Imagen 4:3 con bordes redondeados: el contenedor manda la proporción
+          y la foto solo se recorta (cover), nunca se estira ni se amplía. */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-arena">
         <Link href={href} aria-label={`Ver ${business.name}`} className="absolute inset-0 block">
           {photoSrc ? (
             <img
               src={photoSrc}
               alt={`Foto de ${business.name}`}
               loading="lazy"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              decoding="async"
+              className="h-full w-full object-cover"
+              style={{ objectFit: 'cover', objectPosition: 'center' }}
               onError={(e) => {
+                if (photo && photoSrc !== photo && !transformFallida) {
+                  setTransformFallida(true);
+                  return;
+                }
                 (e.currentTarget as HTMLImageElement).style.opacity = '0';
               }}
             />
           ) : (
-            <span className="grid h-full w-full place-items-center text-white/70">
+            <span             className="grid h-full w-full place-items-center text-azul/40">
               <ImageOff size={34} aria-hidden />
             </span>
           )}
         </Link>
 
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
-        />
+        {/* Marco postal: franja crema con el pie de foto y los servicios. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white/95 px-3 py-2 backdrop-blur-[2px]">
+          <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-tinta/85">
+            {experiencia ? (
+              <Info size={12} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
+            ) : (
+              <MapPin size={12} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
+            )}
+            <span className="line-clamp-1">{pieFoto}</span>
+          </p>
+        </div>
 
         {featured && (
           <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-yellow-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black shadow-sm">
@@ -106,7 +137,7 @@ export function BusinessCard({
 
         {business.lgbt_friendly && (
           <span
-            className={`pointer-events-none absolute left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-azul ${
+            className={`pointer-events-none absolute left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-marino ${
               featured ? 'top-10' : 'top-3'
             }`}
           >
@@ -115,7 +146,7 @@ export function BusinessCard({
         )}
 
         {/* Sello de calidad: solo si el administrador verificó el negocio. */}
-        <SelloVerificado verified={business.verified === true} className="absolute bottom-3 left-3 z-10" />
+        <SelloVerificado verified={business.verified === true} className="absolute right-3 top-14 z-10" />
 
         {onToggleFavorite && (
           <button
@@ -130,29 +161,63 @@ export function BusinessCard({
         )}
       </div>
 
-      {/* Título, precio y calificación */}
-      <Link href={href} className="mt-2.5 block focus:outline-none">
-        <h3 className="truncate font-bold leading-snug text-azul group-hover:underline">{business.name}</h3>
-        <p className="mt-0.5 flex w-full items-center gap-1 truncate text-sm text-tinta/60">
-          <MapPin size={12} aria-hidden className="shrink-0" />
-          {business.municipality}, {business.province}
-        </p>
-        <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-tinta/75">
+      <div className="px-3.5 pb-3.5 pt-2.5">
+        {/* Título, precio y calificación */}
+        <Link href={href} className="block focus:outline-none">
+          <h3 className="truncate font-bold leading-snug text-marino group-hover:underline">{business.name}</h3>
+          <p className="mt-0.5 flex w-full items-center gap-1 truncate text-[13px] font-bold text-[#334155]">
+            <MapPin size={12} aria-hidden className="shrink-0" />
+            {business.municipality}, {business.province}
+          </p>
+        </Link>
+
+        {chipsVisibles.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {chipsVisibles.map(({ key, texto, Icono }) => (
+              <li
+                key={key}
+                className="inline-flex items-center gap-1 rounded-full bg-[#F1F5FF] px-2.5 py-1 text-[11px] font-bold text-marino"
+              >
+                <Icono size={11} aria-hidden />
+                {texto}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="mt-2 truncate text-[13px] font-bold text-[#334155]">
           {price ? (
             <>
-              <span className="font-semibold text-tinta">{price}</span>
-              {unit ? <span>{unit}</span> : null}
+              {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
+              {unit ? t('card.per_room_night') : ''}
             </>
           ) : (
-            <span>Precio a confirmar con el anfitrión</span>
+            <span className="font-bold text-marino">{String(t('ficha.price_on_request'))}</span>
           )}
-          <span aria-hidden className="text-tinta/40">
-            ·
-          </span>
-          <Star size={12} className="shrink-0 fill-tinta/80" aria-hidden />
-          <span className="font-semibold text-tinta">{rating !== null ? rating.toFixed(2) : ''}</span>
         </p>
-      </Link>
+        {(rating !== null || resenas > 0) && (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-bold text-[#334155]">
+            <Star size={12} className="shrink-0 fill-yellow-400 text-yellow-400" aria-hidden />
+            <span className="font-bold">{rating !== null ? rating.toFixed(2) : ''}</span>
+            {resenas > 0 && (
+              <span
+                className="inline-flex shrink-0 items-center gap-0.5"
+                aria-label={`${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`}
+              >
+                <MessageCircle size={12} aria-hidden className="shrink-0" />
+                {resenas}
+              </span>
+            )}
+          </p>
+        )}
+
+        <Link
+          href={`/reservar/${business.id}`}
+          className="mt-2.5 inline-flex w-full items-center justify-center rounded-xl bg-azul px-4 py-2 text-sm font-bold text-white transition hover:bg-azul-600"
+        >
+          {t('card.request_booking')}
+        </Link>
+      </div>
     </article>
   );
 }

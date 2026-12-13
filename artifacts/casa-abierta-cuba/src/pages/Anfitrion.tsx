@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { Building2, Inbox, MessageCircle, PlusCircle, RefreshCw } from 'lucide-react';
+import { Trash2, MinusCircle } from 'lucide-react';
+import { Building2, CalendarCheck, Inbox, MessageCircle, PlusCircle, RefreshCw } from 'lucide-react';
 import {
   DEMO_CATEGORIES,
   listCategories,
@@ -11,11 +12,13 @@ import {
   SERVICE_TYPES,
 } from '@/lib/marketplace';
 import { uploadBusinessImages } from '@/lib/storage';
-import type { Business, BusinessRow, RequestStatus, SubmitBusinessInput } from '@/lib/types';
+import { actualizarEstadoLead, listarLeadsDelAnfitrion } from '@/lib/leads';
+import type { Business, BusinessRow, Lead, LeadStatus, RequestStatus, SubmitBusinessInput } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
-import { normalizeRole } from '@/lib/roles';
+import { esMasterAgent, normalizeRole } from '@/lib/roles';
 import { supabase } from '@/lib/supabase';
 import { AvisoError } from '@/components/AvisoError';
+import { BotonChatLead } from '@/components/BotonChatLead';
 import {
   ADMIN_WHATSAPP,
   SUPPORT_WHATSAPP,
@@ -31,6 +34,12 @@ const REQUEST_STATUS_LABEL: Record<RequestStatus, { label: string; badge: string
   cancelled: { label: 'Cancelada', badge: 'badge-red' },
 };
 
+const LEAD_STATUS: Record<LeadStatus, { label: string; badge: string }> = {
+  pending: { label: 'Pendiente', badge: 'badge-gold' },
+  contacted: { label: 'Contactado', badge: 'badge-blue' },
+  booked: { label: 'Reservado', badge: 'badge-green' },
+};
+
 const BUSINESS_STATUS: Record<string, { label: string; badge: string }> = {
   pending: { label: 'Pendiente de revisión', badge: 'badge-gold' },
   approved: { label: 'Aprobado', badge: 'badge-green' },
@@ -40,19 +49,37 @@ const BUSINESS_STATUS: Record<string, { label: string; badge: string }> = {
 
 export default function Anfitrion() {
   const { userId, profile, loading } = useAuth();
-  const [tab, setTab] = useState<'form' | 'businesses' | 'requests'>('businesses');
+  const [tab, setTab] = useState<'form' | 'businesses' | 'requests' | 'leads'>('businesses');
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [requests, setRequests] = useState<BusinessRow[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      const [bs, rs] = await Promise.all([listMyBusinesses(userId), listIncomingRequests(userId)]);
+      const [bs, rs, ls] = await Promise.all([
+        listMyBusinesses(userId),
+        listIncomingRequests(userId),
+        listarLeadsDelAnfitrion(userId),
+      ]);
       setBusinesses(bs);
       setRequests(rs);
+      setLeads(ls);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error cargando tu panel');
+    }
+  }, [userId]);
+
+  /** Cambia el estado de una solicitud de reserva y refresca la lista. */
+  const cambiarEstadoLead = useCallback(async (id: string, status: LeadStatus) => {
+    if (!userId) return;
+    setError(null);
+    try {
+      await actualizarEstadoLead(id, status);
+      setLeads(await listarLeadsDelAnfitrion(userId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo actualizar la solicitud');
     }
   }, [userId]);
 
@@ -94,6 +121,12 @@ export default function Anfitrion() {
         catálogo.
       </p>
 
+      {(esMasterAgent(profile?.role) || businesses.length > 1) && (
+        <Link href="/agencia" className="button-primary mt-4 inline-flex">
+          <Building2 size={15} /> Panel de agencia (B2B)
+        </Link>
+      )}
+
       <div className="mt-5 flex flex-wrap gap-2" role="tablist">
         <button className={`button-ghost ${tab === 'businesses' ? '!bg-azul !text-white !border-azul' : ''}`} onClick={() => setTab('businesses')} role="tab" aria-selected={tab === 'businesses'}>
           <Building2 size={15} /> Mis negocios ({businesses.length})
@@ -101,12 +134,15 @@ export default function Anfitrion() {
         <button className={`button-ghost ${tab === 'requests' ? '!bg-azul !text-white !border-azul' : ''}`} onClick={() => setTab('requests')} role="tab" aria-selected={tab === 'requests'}>
           <Inbox size={15} /> Solicitudes ({requests.length})
         </button>
+        <button className={`button-ghost ${tab === 'leads' ? '!bg-azul !text-white !border-azul' : ''}`} onClick={() => setTab('leads')} role="tab" aria-selected={tab === 'leads'}>
+          <CalendarCheck size={15} /> Solicitudes (Leads) ({leads.length})
+        </button>
         <button className={`button-ghost ${tab === 'form' ? '!bg-azul !text-white !border-azul' : ''}`} onClick={() => setTab('form')} role="tab" aria-selected={tab === 'form'}>
           <PlusCircle size={15} /> Nueva publicación
         </button>
       </div>
 
-      <div className="panel mt-5 border-2 border-dorado bg-azul-50">
+      <div className="panel mt-5 border border-borde bg-superficie">
         <p className="text-sm font-extrabold text-azul">Registrarse y publicar tu negocio es GRATIS.</p>
         <p className="mt-1 text-sm text-tinta/75">
           El plan Premium es opcional y sirve para destacar tu negocio y obtener mayor visibilidad, gestionado por Casa
@@ -197,6 +233,60 @@ export default function Anfitrion() {
         </div>
       )}
 
+      {tab === 'leads' && (
+        <div className="mt-5 space-y-3">
+          <div className="flex justify-end">
+            <button className="button-ghost" onClick={() => void load()}>
+              <RefreshCw size={14} /> Actualizar
+            </button>
+          </div>
+          {leads.length === 0 && (
+            <div className="empty-state">
+              <p>No has recibido solicitudes de reserva todavía. Cuando un viajero pida disponibilidad en una de tus fichas, aparecerá aquí.</p>
+            </div>
+          )}
+          {leads.map((l) => {
+            const st = LEAD_STATUS[l.status] ?? LEAD_STATUS.pending;
+            const negocio = businesses.find((b) => b.id === l.business_id);
+            return (
+              <article key={l.id} className="panel">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-extrabold text-azul">{l.tourist_name}</h2>
+                    <p className="text-xs text-tinta/55">
+                      {negocio?.name ?? 'Tu negocio'} · {new Date(l.created_at).toLocaleString('es-ES')}
+                    </p>
+                  </div>
+                  <span className={`badge ${st.badge}`}>{st.label}</span>
+                </div>
+                <div className="mt-2 grid gap-1 text-sm text-tinta/80 sm:grid-cols-2">
+                  <p>Llegada: <strong>{l.check_in ?? '—'}</strong></p>
+                  <p>Salida: <strong>{l.check_out ?? '—'}</strong></p>
+                  <p>Huéspedes: <strong>{l.guests ?? '—'}</strong></p>
+                  <p>Presupuesto: <strong>{l.budget ?? 'A consultar'}</strong></p>
+                  <p>Correo: <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a></p>
+                  <p>Teléfono: <a className="text-link" href={`tel:${l.tourist_phone}`}>{l.tourist_phone}</a></p>
+                </div>
+                {l.message && <p className="mt-2 text-sm text-tinta/75">{l.message}</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {l.status === 'pending' && (
+                    <button className="button-ghost" onClick={() => void cambiarEstadoLead(l.id, 'contacted')}>
+                      Marcar contactado
+                    </button>
+                  )}
+                  {l.status !== 'booked' && (
+                    <button className="button-primary !py-1.5 !px-3 text-sm" onClick={() => void cambiarEstadoLead(l.id, 'booked')}>
+                      Marcar reservado
+                    </button>
+                  )}
+                  <BotonChatLead leadId={l.id} />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
       {tab === 'form' && (
         <BusinessForm
           onDone={() => {
@@ -261,10 +351,28 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [precioNoche, setPrecioNoche] = useState('');
+  const [moneda, setMoneda] = useState('USD');
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreview, setPhotoPreview] = useState<string[]>([]);
   /** Declaración jurada de licencias y aceptación del tratamiento de datos. */
   const [legalAccepted, setLegalAccepted] = useState(false);
+
+  /** Mueve una foto a la posición 0: será la portada del catálogo. */
+  const usarComoPortada = (i: number) => {
+    setPhotos((prev) => {
+      const copia = [...prev];
+      const [foto] = copia.splice(i, 1);
+      if (foto) copia.unshift(foto);
+      return copia;
+    });
+    setPhotoPreview((prev) => {
+      const copia = [...prev];
+      const [url] = copia.splice(i, 1);
+      if (url) copia.unshift(url);
+      return copia;
+    });
+  };
 
   const [form, setForm] = useState<SubmitBusinessInput>({
     name: '',
@@ -291,12 +399,15 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
     listCategories()
       .then((cats) => setCategories(cats.filter((c) => c.active)))
       .catch(() => setCategories(DEMO_CATEGORIES));
-  }, []);
-
-  const set = <K extends keyof SubmitBusinessInput>(key: K, value: SubmitBusinessInput[K]) =>
+  }, []);    const set = <K extends keyof SubmitBusinessInput>(key: K, value: SubmitBusinessInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   async function onSubmit(e: React.FormEvent) {
+    const precioNocheNum = precioNoche.trim() ? Number(precioNoche.replace(',', '.')) : null;
+    if (precioNocheNum !== null && (!Number.isFinite(precioNocheNum) || precioNocheNum < 0)) {
+      return setError('El precio por noche debe ser un número igual o mayor que cero.');
+    }
+    const monedaStr = moneda.trim().toUpperCase() || 'USD';
     e.preventDefault();
     if (!userId) return;
     setError(null);
@@ -315,11 +426,20 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
     if (photos.length > 8) return setError('No puedes subir más de 8 fotos.');
     setBusy(true);
     try {
-      const photoUrls = userId && supabase ? await uploadBusinessImages(userId, 'pending', photos) : [];
+      // Las fotos se comprimen en el navegador antes de subir. Si alguna no se
+      // puede convertir (por ejemplo HEIC), se avisa y no se envía la ficha.
+      let avisoFoto: string | null = null;
+      const photoUrls =
+        userId && supabase
+          ? await uploadBusinessImages(userId, 'pending', photos, { onError: (m) => { avisoFoto = m; } })
+          : [];
+      if (avisoFoto) return setError(avisoFoto);
       await submitBusiness(userId, {
         ...form,
         name: form.name.trim(),
         municipality: form.municipality.trim(),
+        price_amount: precioNocheNum,
+        price_currency: monedaStr,
         photos: photoUrls.length ? photoUrls : form.photos,
       });
       // La ficha ya está guardada como «pending»: se abre el chat del
@@ -385,6 +505,32 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
+      {/* Precio del negocio: cantidad numérica (USD) y moneda. */}
+      <div>
+        <label className="field-label" htmlFor="b-precio">Precio por noche (USD)</label>
+        <input
+          id="b-precio"
+          className="field-input"
+          type="number"
+          min="0"
+          step="0.01"
+          value={precioNoche}
+          onChange={(e) => setPrecioNoche(e.target.value)}
+          placeholder="0.00"
+        />
+      </div>
+
+      <div>
+        <label className="field-label" htmlFor="b-moneda">Moneda</label>
+        <input
+          id="b-moneda"
+          className="field-input"
+          value={moneda}
+          onChange={(e) => setMoneda(e.target.value)}
+          placeholder="USD"
+        />
+      </div>
+
       {/* Documentación legal: opcional. La licencia no se pide en el formulario
           (es un dato privado que solo registra el administrador); el anfitrión
           la envía por WhatsApp si quiere optar al sello «Verificado». */}
@@ -413,7 +559,13 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         <div className="mt-1 flex flex-wrap gap-2">
           {photoPreview.map((url, i) => (
             <span key={url} className="relative inline-block w-[84px] h-[84px] overflow-hidden rounded-xl border border-arena-2 bg-azul-900">
-              <img src={url} alt={`preview ${i}`} className="h-full w-full object-cover" />
+              <img
+                src={url}
+                alt={`preview ${i}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               <button
                 type="button"
                 className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/30 text-white text-xs font-semibold hover:bg-black/50"
@@ -425,6 +577,16 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
               >
                 ✕
               </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Usar la foto ${i + 1} como portada`}
+                  className="absolute inset-x-0 bottom-0 z-10 bg-black/70 py-0.5 text-[9px] font-bold uppercase text-white hover:bg-black/85"
+                  onClick={() => usarComoPortada(i)}
+                >
+                  Usar como portada
+                </button>
+              )}
             </span>
           ))}
           <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border-2 border-dashed border-arena-2 bg-white/50 px-3 py-2 text-sm text-tinta/70 hover:bg-white/80 hover:border-arena transition">
@@ -452,7 +614,9 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
             Añadir fotos
           </label>
         </div>
-        <p className="mt-1 text-xs text-tinta/60">Puedes subir hasta 8 fotos. Las últimas subidas se usarán como portada del catálogo.</p>
+        <p className="mt-1 text-xs text-tinta/60">
+          Puedes subir hasta 8 fotos. La primera es la portada del catálogo: usa «Usar como portada» para cambiarla.
+        </p>
       </div>
 
       <div>
@@ -472,7 +636,53 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         <textarea id="b-exp" className="field-input" rows={2} value={form.experience_details} onChange={(e) => set('experience_details', e.target.value)} placeholder="Actividades, idiomas, qué incluye…" />
       </div>
 
+      <div>
+        <label className="field-label" htmlFor="b-langs">Idiomas</label>
+        <input
+          id="b-langs"
+          className="field-input"
+          value={form.languages.join(', ')}
+          onChange={(e) => set('languages', parseTagList(e.target.value))}
+          placeholder="ej. español, inglés, francés"
+        />
+        <p className="field-hint">Separa con comas o puntos; el formulario acepta ambos al guardar.</p>
+      </div>
+      <div>
+        <label className="field-label" htmlFor="b-rec">Recomendado para</label>
+        <input
+          id="b-rec"
+          className="field-input"
+          value={form.recommended_for.join(', ')}
+          onChange={(e) => set('recommended_for', parseTagList(e.target.value))}
+          placeholder="ej. parejas, familias, grupos"
+        />
+        <p className="field-hint">Separa con comas o puntos; el formulario acepta ambos al guardar.</p>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label className="field-label" htmlFor="b-precio">Precio por noche (USD)</label>
+        <input
+          id="b-precio"
+          className="field-input"
+          type="number"
+          min="0"
+          step="0.01"
+          value={precioNoche}
+          onChange={(e) => setPrecioNoche(e.target.value)}
+          placeholder="0.00"
+        />
+      </div>
+      <div>
+        <label className="field-label" htmlFor="b-moneda">Moneda</label>
+        <input
+          id="b-moneda"
+          className="field-input"
+          value={moneda}
+          onChange={(e) => setMoneda(e.target.value)}
+          placeholder="USD"
+        />
+      </div>
       <div>
         <label className="field-label" htmlFor="b-langs">Idiomas</label>
         <input

@@ -93,16 +93,39 @@ function resolverColumnasAnfitrion(): Promise<string[]> {
   return columnasAnfitrion;
 }
 
-/** Lista de columnas a pedir en cada lectura de `businesses`. */
-async function columnasDeNegocio(conDueno: boolean): Promise<string> {
-  const propias = await resolverColumnasAnfitrion();
-  const cols = [LIVE_BUSINESS_COLS_BASE, ...propias].join(', ');
-  return conDueno ? `${cols}, owner_id` : cols;
+/** Columnas de comodidades del alojamiento (camas, aire, baño, piscina).
+ *
+ * Se comprueban una sola vez y se cachean como las de anfitrión: si alguna
+ * todavía no existe en la BD, PostgREST rechazaría el `select` entero y el
+ * catálogo se quedaría vacío. */
+let columnasServicios: Promise<string[]> | null = null;
+
+const COLS_SERVICIOS = ['beds_count', 'has_ac', 'has_private_bath', 'has_pool', 'contacts_generated'];
+
+function resolverColumnasServicios(): Promise<string[]> {
+  if (!supabase) return Promise.resolve([]);
+  if (!columnasServicios) {
+    const client = supabase;
+    columnasServicios = (async () => {
+      const existentes: string[] = [];
+      for (const col of COLS_SERVICIOS) {
+        const { error } = await client.from('businesses').select(col).limit(1);
+        if (!error || !esColumnaAusente(error.message)) existentes.push(col);
+      }
+      return existentes;
+    })();
+  }
+  return columnasServicios;
 }
 
-/** Los negocios con featured = true van primero, preservando el resto del orden. */
-function featuredFirst(a: Business, b: Business): number {
-  return (b.featured === true ? 1 : 0) - (a.featured === true ? 1 : 0);
+/** Lista de columnas a pedir en cada lectura de `businesses`.
+ *
+ * `partner_links` nunca se pide aquí: es privada y solo se entrega por la RPC
+ * `get_partner_links` después de crear una solicitud. */
+async function columnasDeNegocio(conDueno: boolean): Promise<string> {
+  const [propias, servicios] = await Promise.all([resolverColumnasAnfitrion(), resolverColumnasServicios()]);
+  const cols = [LIVE_BUSINESS_COLS_BASE, ...propias, ...servicios].join(', ');
+  return conDueno ? `${cols}, owner_id` : cols;
 }
 
 /** Normaliza a string[] cualquier columna text[]/jsonb/text. */
@@ -338,9 +361,9 @@ const DEMO_BUSINESSES: Business[] = [
   {
     id: demoUuid('traslado-playa'),
     owner_id: demoUuid('proveedor'),
-    title: 'Traslados Varadero–Habana',
+    title: 'Traslados Varadero–La Habana',
     host_name: 'Lázaro Suárez',
-    name: 'Traslados Varadero–Habana',
+    name: 'Traslados Varadero–La Habana',
     description: 'Servicio privado de traslado con vehículos cómodos, conductores locales y horarios a la medida.',
     host_story: 'Llevo quince años recorriendo la isla al volante; conozco cada parada digna de una foto.',
     service_type: 'transporte',
@@ -429,6 +452,40 @@ export interface CatalogFilters {
   service_type?: string;
 }
 
+/**
+ * Reseñas aprobadas por negocio en UNA sola consulta para toda la lista.
+ *
+ * `businesses.rating_count` existe en la BD pero no se mantiene al día (todas
+ * las filas están en 0), así que las tarjetas cuentan la tabla `reviews` de
+ * una vez en lugar de hacer una consulta por tarjeta. Devuelve `null` si la
+ * lectura falla: sin dato fiable la tarjeta simplemente no muestra el número.
+ */
+async function contarResenasAprobadas(): Promise<Record<string, number> | null> {
+  const conteo: Record<string, number> = {};
+  const sumar = (businessId: unknown) => {
+    if (typeof businessId === 'string' && businessId) {
+      conteo[businessId] = (conteo[businessId] ?? 0) + 1;
+    }
+  };
+
+  if (!supabase) {
+    for (const r of loadStore().reviews) {
+      if ((r.status ?? 'approved') === 'pending') continue;
+      sumar(r.business_id);
+    }
+    return conteo;
+  }
+
+  let { data, error } = await supabase.from('reviews').select('business_id').eq('status', 'approved');
+  if (error && esColumnaAusente(error.message)) {
+    // Proyectos sin la migración 015: todavía no existe la columna `status`.
+    ({ data, error } = await supabase.from('reviews').select('business_id'));
+  }
+  if (error) return null;
+  for (const fila of (data ?? []) as Array<{ business_id?: unknown }>) sumar(fila.business_id);
+  return conteo;
+}
+
 export async function listBusinesses(filters: CatalogFilters = {}): Promise<Business[]> {
   if (supabase) {
     const columnas = await columnasDeNegocio(false);
@@ -442,12 +499,13 @@ export async function listBusinesses(filters: CatalogFilters = {}): Promise<Busi
     if (filters.q) query = query.or(`title.ilike.%${filters.q}%,municipality.ilike.%${filters.q}%,province.ilike.%${filters.q}%`);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
+    const resenas = await contarResenasAprobadas();
     return ((data ?? []) as unknown as Array<Record<string, unknown>>)
       .map(mapBusinessRow)
-      .sort(featuredFirst);
+      .map((b) => ({ ...b, review_count: resenas?.[b.id] ?? null }));
   }
 
-  let rows = [...loadStore().businesses.filter((b) => b.status === 'approved')].sort(featuredFirst);
+  let rows = [...loadStore().businesses.filter((b) => b.status === 'approved')];
   if (filters.province) rows = rows.filter((b) => b.province === filters.province);
   if (filters.service_type) rows = rows.filter((b) => b.service_type === filters.service_type);
   if (filters.q) {
@@ -456,7 +514,9 @@ export async function listBusinesses(filters: CatalogFilters = {}): Promise<Busi
       [b.name, b.municipality, b.province, b.description].some((v) => v?.toLowerCase().includes(q)),
     );
   }
-  return rows.map(comoPublico);
+  rows.sort((a, b) => Number(b.featured === true) - Number(a.featured === true));
+  const resenas = await contarResenasAprobadas();
+  return rows.map(comoPublico).map((b) => ({ ...b, review_count: resenas?.[b.id] ?? null }));
 }
 
 export async function getBusiness(id: string): Promise<Business | null> {
@@ -472,6 +532,38 @@ export async function getBusiness(id: string): Promise<Business | null> {
   }
   const b = loadStore().businesses.find((x) => x.id === id);
   return b ? comoPublico(b) : null;
+}
+
+/**
+ * Id de un negocio a partir de su slug, para los enlaces cortos `/r/:slug`.
+ *
+ * Devuelve `null` cuando el slug no existe (enlace viejo o mal escrito). No
+ * filtra por estado: el enlace sigue mostrando la misma página de reserva que
+ * `/reservar/:id`, que ya decide qué se puede ver.
+ */
+export async function getBusinessIdBySlug(slug: string): Promise<string | null> {
+  const pedido = (slug ?? '').trim();
+  if (!pedido) return null;
+  const candidatos = Array.from(new Set([pedido, pedido.toLowerCase()]));
+
+  if (supabase) {
+    for (const candidato of candidatos) {
+      const { data, error } = await supabase
+        .from('businesses')
+        .select('id')
+        .eq('slug', candidato)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const id = (data as { id?: string } | null)?.id;
+      if (id) return id;
+    }
+    return null;
+  }
+
+  const b = loadStore().businesses.find(
+    (x) => candidatos.includes((x.slug ?? '').trim()) || candidatos.includes((x.slug ?? '').trim().toLowerCase()),
+  );
+  return b ? b.id : null;
 }
 
 /**
@@ -718,18 +810,122 @@ export async function adminSetRequestStatus(requestId: string, status: RequestSt
 /* ------------------------------------------------------------------ */
 
 export async function listReviews(businessId: string): Promise<Review[]> {
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('*')
-      .eq('business_id', businessId)
-      .order('created_at', { ascending: false });
+  const client = supabase;
+  if (client) {
+    const consulta = () =>
+      client
+        .from('reviews')
+        // Sin JOIN a `profiles`: las reseñas anónimas solo guardan `author_name`.
+        .select('*')
+        .eq('business_id', businessId)
+        .order('created_at', { ascending: false });
+    // La ficha pública solo muestra lo aprobado por el equipo.
+    let { data, error } = await consulta().eq('status', 'approved');
+    if (error && esColumnaAusente(error.message)) {
+      // Proyectos sin la migración 015: todavía no existe la columna `status`.
+      ({ data, error } = await consulta());
+    }
     if (error) throw new Error(error.message);
     return (data ?? []) as Review[];
   }
   return loadStore()
-    .reviews.filter((r) => r.business_id === businessId)
+    .reviews.filter((r) => r.business_id === businessId && (r.status ?? 'approved') !== 'pending')
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/**
+ * Reseña anónima desde la ficha pública.
+ *
+ * Entra en `reviews` como `pending`: no se publica hasta que un
+ * administrador la apruebe desde el panel. No exige cuenta ni sesión.
+ */
+export async function crearResenaPublica(input: {
+  businessId: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+}): Promise<void> {
+  const authorName = input.authorName.trim().replace(/\s+/g, ' ').slice(0, 80);
+  const comment = input.comment.trim().slice(0, 1000);
+  const rating = Math.min(5, Math.max(1, Math.round(input.rating)));
+
+  if (!authorName) throw new Error('Escribe tu nombre para enviar la reseña.');
+  if (comment.length < 5) throw new Error('Cuéntanos un poco más de tu experiencia (mínimo 5 caracteres).');
+
+  if (supabase) {
+    const { error } = await supabase.from('reviews').insert({
+      business_id: input.businessId,
+      author_name: authorName,
+      rating,
+      comment,
+      status: 'pending',
+    });
+    if (!error) return;
+    if (esColumnaAusente(error.message) || /row-level security|42501/i.test(error.message)) {
+      throw new Error(
+        'La base de datos todavía no acepta reseñas con aprobación: aplica supabase/migrations/015_resenas_publicas.sql en el proyecto de Supabase y reintenta.',
+      );
+    }
+    throw new Error(error.message);
+  }
+
+  const store = loadStore();
+  store.reviews.unshift({
+    id: crypto.randomUUID(),
+    request_id: null,
+    business_id: input.businessId,
+    author_name: authorName,
+    rating,
+    comment,
+    status: 'pending',
+    created_at: new Date().toISOString(),
+  });
+  saveStore(store);
+}
+
+/* ------------------------------------------------------------------ */
+/* Moderación de reseñas (panel admin)                                 */
+/* ------------------------------------------------------------------ */
+
+/** Reseñas esperando aprobación, de la más reciente a la más antigua. */
+export async function adminListPendingReviews(): Promise<Review[]> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('reviews')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Review[];
+  }
+  return loadStore().reviews.filter((r) => r.status === 'pending');
+}
+
+/** Aprueba una reseña: pasa a `approved` y ya aparece en la ficha. */
+export async function adminApproveReview(id: string): Promise<void> {
+  if (supabase) {
+    const { error } = await supabase.from('reviews').update({ status: 'approved' }).eq('id', id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const store = loadStore();
+  const reseña = store.reviews.find((r) => r.id === id);
+  if (reseña) {
+    reseña.status = 'approved';
+    saveStore(store);
+  }
+}
+
+/** Rechaza una reseña: se elimina de la tabla y no vuelve a mostrarse. */
+export async function adminDeleteReview(id: string): Promise<void> {
+  if (supabase) {
+    const { error } = await supabase.from('reviews').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const store = loadStore();
+  store.reviews = store.reviews.filter((r) => r.id !== id);
+  saveStore(store);
 }
 
 export async function createReview(input: {
@@ -2044,7 +2240,12 @@ export async function signIn(email: string, password: string): Promise<Session> 
       if (code === 'email_not_confirmed' || /not confirmed/i.test(error.message)) {
         throw new Error('Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada.');
       }
-      throw new Error(error.message);
+      // El código de Supabase (`invalid_credentials`, etc.) se conserva para que
+      // la pantalla de acceso pueda distinguir credenciales incorrectas de un
+      // fallo técnico real.
+      const fallo = new Error(error.message) as Error & { code?: string };
+      fallo.code = code;
+      throw fallo;
     }
     return { user: { id: data.user.id, email: data.user.email ?? email } };
   }

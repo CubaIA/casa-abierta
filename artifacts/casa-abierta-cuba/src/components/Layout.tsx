@@ -4,6 +4,8 @@ import {
   Sparkles,
   Bot,
   Briefcase,
+  Building2,
+  CalendarDays,
   Compass,
   Facebook,
   Globe,
@@ -13,6 +15,7 @@ import {
   Menu,
   MessageCircle,
   MessageSquare,
+  Plane,
   Search,
   ShieldCheck,
   User,
@@ -23,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { LanguageSelect } from './LanguageSelect';
 import { CurrencySelect } from './CurrencySelect';
 import { EmergencyButton } from './EmergencyButton';
+import { WhatsappFloat } from './WhatsappFloat';
 import { SocialsCasaAbierta } from './AdminLayout';
 import { NAV_SECTIONS } from '@/lib/sections';
 import { hasAllowedRole } from '@/lib/roles';
@@ -45,13 +49,13 @@ type NavItem = {
  * anfitrión con ambos nombres, así que aceptamos los dos. La normalización
  * convierte además «Anfitrión»/«host»/«proveedor» en `provider`. */
 const NAV: NavItem[] = [
-  { href: '/', key: 'explore', icon: Compass },
-  { href: '/solicitudes', key: 'my_requests', icon: MessageSquare, auth: true },
-  { href: '/favoritos', key: 'favorites', icon: Heart, auth: true },
-  { href: '/anfitrion', key: 'host', icon: User, roles: ['provider', 'anfitrion', 'admin'], cta: true },
-  { href: '/admin', key: 'admin', icon: ShieldCheck, roles: ['admin'] },
-  { href: '/contacto', key: 'contact', icon: MessageSquare },
-  { href: '/chat', key: 'chat_ia', icon: Bot, auth: true },
+  { href: '/', key: 'nav.explore', icon: Compass },
+  { href: '/solicitudes', key: 'nav.my_requests', icon: MessageSquare, auth: true },
+  { href: '/favoritos', key: 'nav.favorites', icon: Heart, auth: true },
+  { href: '/anfitrion', key: 'nav.host', icon: User, roles: ['provider', 'anfitrion', 'admin'], cta: true },
+  { href: '/admin', key: 'nav.admin', icon: ShieldCheck, roles: ['admin'] },
+  { href: '/contacto', key: 'nav.contact', icon: MessageSquare },
+  { href: '/chat', key: 'nav.chat_ia', icon: Bot, auth: true },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -94,9 +98,10 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
 
 
-      {/* En la portada la cabecera se funde con la foto: sin sombra que marque corte. */}
+      {/* Cabecera blanca con sombra suave: el logo se mantiene y los iconos
+       *  y enlaces van en el azul de marca. */}
       <header
-        className={`bg-azul text-white sticky top-0 z-40 ${location === '/' ? '' : 'shadow-md'}`}
+        className="sticky top-0 z-40 border-b border-borde bg-white text-tinta shadow-[0_2px_12px_rgba(20,56,106,0.08)]"
       >
         {/* flex-wrap: en anchos intermedios los accesos bajan a una segunda
          *  línea en vez de salirse del viewport y quedar invisibles. */}
@@ -109,9 +114,14 @@ export function Layout({ children }: { children: ReactNode }) {
               width={56}
               height={56}
               className="h-12 w-12 max-w-[50px] shrink-0 rounded-full object-contain md:h-14 md:w-14 md:max-w-[60px]"
+              loading="lazy"
               decoding="async"
             />
           </Link>
+
+          {/* Acciones principales dentro de la barra: nunca flotan sobre el
+           *  contenido y siguen visibles porque el header es sticky. */}
+          <HeaderActions autenticado={Boolean(userId) && !loading} />
 
           <nav className="hidden md:flex flex-wrap items-center justify-end gap-1" aria-label="Principal">
             {visibleNav
@@ -121,12 +131,33 @@ export function Layout({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                    location === item.href ? 'bg-white text-azul' : 'text-azul-200 hover:bg-azul-700 hover:text-white'
+                    location === item.href ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
                   }`}
                 >
                   {t(item.key)}
                 </Link>
               ))}
+            {/* Cartelera cultural: enlace propio (no entra en NAV para no
+             *  aparecer también en «Mi cuenta» del menú móvil). */}
+            <Link
+              href="/eventos"
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                location === '/eventos' ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
+              }`}
+            >
+              Eventos
+            </Link>
+            {/* Enlace B2B para agencias y tour operadores. */}
+            <Link
+              href="/operadores"
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                location === '/operadores'
+                  ? 'bg-azul text-white'
+                  : 'text-texto-suave hover:bg-arena hover:text-azul'
+              }`}
+            >
+              <Building2 size={14} aria-hidden /> Para Agencias
+            </Link>
             <LanguageSelect />
             <CurrencySelect onChange={(v) => { try { localStorage.setItem('casa_currency', v); } catch {} }} />
             {!loading && hostCta && (
@@ -134,8 +165,8 @@ export function Layout({ children }: { children: ReactNode }) {
                 href={hostCta.href}
                 className={`ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold transition ${
                   location === hostCta.href
-                    ? 'bg-white text-azul'
-                    : 'bg-dorado text-azul-700 hover:brightness-95'
+                    ? 'bg-azul text-white'
+                    : 'bg-azul/10 text-azul hover:bg-azul/15'
                 }`}
               >
                 <User size={14} aria-hidden /> {t(hostCta.key)}
@@ -151,7 +182,7 @@ export function Layout({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/entrar"
-                className="ml-2 inline-flex items-center gap-1 rounded-full bg-dorado px-3.5 py-1.5 text-sm font-bold text-azul-700 hover:brightness-95"
+                className="ml-2 inline-flex items-center gap-1 rounded-full bg-azul px-3.5 py-1.5 text-sm font-bold text-white hover:bg-azul-600"
               >
                 <User size={14} /> {t('nav.login')}
               </Link>
@@ -159,7 +190,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </nav>
 
           <button
-            className="md:hidden rounded-md p-2 hover:bg-azul-700"
+            className="md:hidden rounded-md p-2 text-azul hover:bg-arena"
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -186,8 +217,8 @@ export function Layout({ children }: { children: ReactNode }) {
             onClick={() => setOpen(false)}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />
-          <aside className="relative flex h-full w-[86%] max-w-sm flex-col overflow-y-auto bg-azul text-white shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-azul-700 px-4 py-3">
+          <aside className="relative flex h-full w-[86%] max-w-sm flex-col overflow-y-auto bg-white text-tinta shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-borde px-4 py-3">
               <Link href="/" onClick={() => setOpen(false)} className="flex min-w-0 items-center gap-2">
                 <img
                   src="/img/logo-oficial.png"
@@ -196,6 +227,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   width={40}
                   height={40}
                   className="h-10 w-10 shrink-0 rounded-full object-contain"
+                  loading="lazy"
                   decoding="async"
                 />
                 <span className="truncate text-sm font-extrabold">Casa Abierta Cuba</span>
@@ -204,7 +236,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar menú"
-                className="shrink-0 rounded-full p-2 hover:bg-azul-700"
+                className="shrink-0 rounded-full p-2 text-azul hover:bg-arena"
               >
                 <X size={20} aria-hidden />
               </button>
@@ -218,7 +250,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   href={hostCta.href}
                   onClick={() => setOpen(false)}
                   aria-current={location === hostCta.href ? 'page' : undefined}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-dorado px-4 py-3 text-center text-sm font-extrabold text-azul-700 shadow-lg transition hover:brightness-95"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-azul px-4 py-3 text-center text-sm font-extrabold text-white shadow-lg transition hover:bg-azul-600"
                 >
                   <User size={18} aria-hidden /> {t(hostCta.key)}
                 </Link>
@@ -226,7 +258,7 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
 
             <nav aria-label="Secciones" className="px-3 pb-1 pt-4">
-              <p className="px-2 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-dorado">
+              <p className="px-2 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-azul">
                 Secciones
               </p>
               <ul>
@@ -240,20 +272,56 @@ export function Layout({ children }: { children: ReactNode }) {
                         onClick={() => setOpen(false)}
                         aria-current={activo ? 'page' : undefined}
                         className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${
-                          activo ? 'bg-white text-azul' : 'text-azul-200 hover:bg-azul-700 hover:text-white'
+                          activo ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
                         }`}
                       >
-                        <Icon size={18} aria-hidden className={activo ? 'text-terracota-600' : 'text-dorado'} />
+                        <Icon size={18} aria-hidden className="text-azul" />
                         {section.title}
                       </Link>
                     </li>
                   );
                 })}
+                <li>
+                  <Link
+                    href="/eventos"
+                    onClick={() => setOpen(false)}
+                    aria-current={location === '/eventos' ? 'page' : undefined}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${
+                      location === '/eventos' ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
+                    }`}
+                  >
+                    <CalendarDays
+                      size={18}
+                      aria-hidden
+                      className="text-azul"
+                    />
+                    Eventos
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/operadores"
+                    onClick={() => setOpen(false)}
+                    aria-current={location === '/operadores' ? 'page' : undefined}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${
+                      location === '/operadores'
+                        ? 'bg-azul text-white'
+                        : 'text-texto-suave hover:bg-arena hover:text-azul'
+                    }`}
+                  >
+                    <Building2
+                      size={18}
+                      aria-hidden
+                      className="text-azul"
+                    />
+                    Para Agencias / Partners B2B
+                  </Link>
+                </li>
               </ul>
             </nav>
 
-            <nav aria-label="Mi cuenta" className="mt-2 border-t border-azul-700 px-3 pb-1 pt-3">
-              <p className="px-2 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-dorado">
+            <nav aria-label="Mi cuenta" className="mt-2 border-t border-borde px-3 pb-1 pt-3">
+              <p className="px-2 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-azul">
                 Mi cuenta
               </p>
               <ul>
@@ -270,13 +338,13 @@ export function Layout({ children }: { children: ReactNode }) {
                           onClick={() => setOpen(false)}
                           aria-current={activo ? 'page' : undefined}
                           className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${
-                            activo ? 'bg-white text-azul' : 'text-azul-200 hover:bg-azul-700 hover:text-white'
+                            activo ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
                           }`}
                         >
                           <Icon
                             size={18}
                             aria-hidden
-                            className={activo ? 'text-terracota-600' : 'text-dorado'}
+                            className="text-azul"
                           />
                           {t(item.key)}
                         </Link>
@@ -289,7 +357,7 @@ export function Layout({ children }: { children: ReactNode }) {
               </ul>
             </nav>
 
-            <div className="mt-auto flex flex-col gap-3 border-t border-azul-700 px-4 py-4">
+            <div className="mt-auto flex flex-col gap-3 border-t border-borde px-4 py-4">
               <div className="flex items-center gap-2">
                 <LanguageSelect />
                 <CurrencySelect
@@ -314,7 +382,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Link
                   href="/entrar"
                   onClick={() => setOpen(false)}
-                  className="inline-flex items-center justify-center gap-1 rounded-full bg-dorado px-3 py-2 text-sm font-bold text-azul-700 hover:brightness-95"
+                  className="inline-flex items-center justify-center gap-1 rounded-full bg-azul px-3 py-2 text-sm font-bold text-white hover:bg-azul-600"
                 >
                   <User size={14} aria-hidden /> {t('nav.login')}
                 </Link>
@@ -328,27 +396,43 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <EmergencyButton />
       <Footer />
+      <WhatsappFloat />
       <BottomNav />
-      {userId && !loading && <ChatIaFab />}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Botón rápido de IA siempre visible para usuarios autenticados       */
+/* Acciones de la barra superior: Concierge, Asistente IA y Emergencia */
 /* ------------------------------------------------------------------ */
-function ChatIaFab() {
+function HeaderActions({ autenticado }: { autenticado: boolean }) {
   return (
-    <Link
-      href="/chat"
-      className="fixed bottom-20 right-4 z-50 h-14 w-14 shrink-0 grid place-items-center rounded-full bg-azul shadow-xl ring-2 ring-white/80 transition hover:bg-azul-700 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      aria-label="Preguntar a Cuba Conecta IA"
-    >
-      <Sparkles size={24} className="text-dorado" aria-hidden />
-      <span className="sr-only">Chat IA</span>
-    </Link>
+    <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-4 md:gap-2">
+      <Link
+        href="/concierge"
+        aria-label="Diseña tu viaje a medida con el Concierge"
+        title="Diseña tu viaje a medida"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-terracota-600 px-2.5 py-2 text-sm font-extrabold text-white shadow-lg ring-1 ring-white/25 transition hover:bg-terracota-700 md:px-3.5"
+      >
+        <Plane size={18} aria-hidden className="text-[#F2B33D]" />
+        <span className="hidden md:inline">Concierge</span>
+      </Link>
+
+      {autenticado && (
+        <Link
+          href="/chat"
+          aria-label="Preguntar al Asistente IA de Casa Abierta"
+          title="Asistente IA"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-azul px-2.5 py-2 text-sm font-bold text-white ring-1 ring-azul/20 transition hover:bg-azul-600 md:px-3.5"
+        >
+          <Sparkles size={18} className="text-dorado" aria-hidden />
+          <span className="hidden md:inline">Asistente IA</span>
+        </Link>
+      )}
+
+      <EmergencyButton />
+    </div>
   );
 }
 /* ------------------------------------------------------------------ */
@@ -356,6 +440,7 @@ function ChatIaFab() {
 /* ------------------------------------------------------------------ */
 const BOTTOM_NAV = [
   { href: '/', label: 'Explora', icon: Search },
+  { href: '/eventos', label: 'Eventos', icon: CalendarDays },
   { href: '/favoritos', label: 'Favoritos', icon: Heart },
   { href: '/solicitudes', label: 'Viajes', icon: Briefcase },
   { href: '/contacto', label: 'Mensajes', icon: MessageCircle },
@@ -367,7 +452,7 @@ function BottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-arena-2 bg-white/95 backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-borde bg-white md:hidden"
       aria-label="Navegación inferior"
     >
       <ul className="mx-auto flex max-w-lg items-stretch justify-between px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1">
@@ -380,7 +465,7 @@ function BottomNav() {
                 href={item.href}
                 aria-current={activo ? 'page' : undefined}
                 className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
-                  activo ? 'text-terracota-600' : 'text-tinta/55 hover:text-azul'
+                  activo ? 'text-azul' : 'text-texto-suave hover:text-azul'
                 }`}
               >
                 <Icon size={21} strokeWidth={activo ? 2.4 : 1.9} aria-hidden />
@@ -396,39 +481,38 @@ function BottomNav() {
 
 /* Texto de «Una idea que nace en Cuba»: se muestra literal, sin recortes. */
 const NUESTRA_HISTORIA: string[] = [
-  'Casa Abierta Cuba nació de una idea personal: crear algo propio que también pudiera abrir nuevas oportunidades para las personas que ofrecen sus servicios en nuestra isla.',
-  'Yo soy Yoanny Guillén, creador de este proyecto. Estoy construyendo Casa Abierta paso a paso, aprendiendo en el camino y trabajando para conectar a quienes visitan Cuba con alojamientos, restaurantes, transportistas, guías y otros negocios locales.',
-  'Sé que detrás de cada servicio hay personas que se esfuerzan por sacar adelante su trabajo. Quiero que tengan una oportunidad más de darse a conocer y que los viajeros puedan encontrar opciones, comparar propuestas y contactar directamente con quienes ofrecen esos servicios.',
-  'Todavía queda mucho por hacer. Por eso, mi compromiso es seguir mejorando la plataforma, ofrecer información lo más clara y actualizada posible y construir relaciones basadas en la confianza y el respeto.',
+  'Casa Abierta Cuba nació de una idea personal: crear algo propio que también abriera nuevas oportunidades a quienes ofrecen sus servicios en nuestra isla.',
+  'Soy Yoanny Guillén, creador de este proyecto. Estoy construyendo Casa Abierta paso a paso, aprendiendo por el camino y trabajando para conectar a quienes visitan Cuba con alojamientos, restaurantes, transportistas, guías y otros negocios locales.',
+  'Sé que detrás de cada servicio hay personas que se esfuerzan por sacar adelante su trabajo. Quiero que tengan una oportunidad más de darse a conocer y que los viajeros puedan encontrar opciones, comparar propuestas y contactar directamente con quienes las ofrecen.',
+  'Todavía queda mucho por hacer. Por eso me comprometo a seguir mejorando la plataforma, a ofrecer información lo más clara y actualizada posible y a construir relaciones basadas en la confianza y el respeto.',
   'Casa Abierta Cuba es un proyecto independiente que crece con cada negocio que se suma y con cada persona que decide confiar en él.',
-  'Una puerta abierta al mundo.',
 ];
 
 function Footer() {
   return (
-    <footer className="bg-azul-700 text-azul-200 mt-[-1px]">
+    <footer className="border-t border-borde bg-white text-texto-suave mt-[-1px]">
       {/* Nuestra Historia: banda cálida a ancho completo, antes de las columnas. */}
       <section
         aria-labelledby="nuestra-historia"
-        className="border-b border-azul bg-gradient-to-br from-arena/25 via-azul-700 to-azul-700"
+        className="border-b border-borde bg-superficie"
       >
         <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-          <div className="relative overflow-hidden rounded-3xl border border-dorado/50 bg-white/10 p-5 shadow-lg shadow-black/15 sm:p-7">
+          <div className="relative overflow-hidden rounded-3xl border border-borde bg-white p-5 shadow-sm sm:p-7">
             <span
               aria-hidden
-              className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-dorado via-terracota-500 to-verde-500"
+              className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-azul-300 via-azul to-azul-700"
             />
-            <p className="pl-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-dorado">
+            <p className="pl-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-azul">
               Nuestra Historia
             </p>
             <h2
               id="nuestra-historia"
-              className="mt-1 flex items-center gap-2 pl-2 text-2xl font-extrabold text-white sm:text-3xl"
+              className="mt-1 flex items-center gap-2 pl-2 text-2xl font-extrabold text-marino sm:text-3xl"
             >
-              <Heart size={22} aria-hidden className="fill-terracota-500 text-terracota-500" />
+              <Heart size={22} aria-hidden className="fill-[#DC2626] text-[#DC2626]" />
               Una idea que nace en Cuba
             </h2>
-            <div className="mt-3 max-w-3xl space-y-3 pl-2 text-sm leading-relaxed text-white/90 sm:text-base">
+            <div className="mt-3 max-w-3xl space-y-3 pl-2 text-sm leading-relaxed text-texto-suave sm:text-base">
               {NUESTRA_HISTORIA.map((parrafo) => (
                 <p key={parrafo}>{parrafo}</p>
               ))}
@@ -437,9 +521,9 @@ function Footer() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <div className="flex items-center gap-2.5 font-extrabold text-white text-lg">
+          <div className="flex items-center gap-2.5 font-extrabold text-azul text-lg">
             <img
               src="/img/logo-oficial.png"
               alt="Casa Abierta Cuba"
@@ -451,7 +535,7 @@ function Footer() {
             />
             <span>
               Casa Abierta Cuba
-              <span className="block text-[11px] font-medium text-azul-200">Una puerta abierta al mundo</span>
+              <span className="block text-[11px] font-medium text-texto-suave">Una puerta abierta a Cuba</span>
             </span>
           </div>
           <p className="mt-3 text-sm leading-relaxed">
@@ -461,18 +545,21 @@ function Footer() {
           </p>
         </div>
         <div>
-          <h3 className="text-white font-bold text-sm uppercase tracking-wider mb-3">Explorar</h3>
+          <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Explorar</h3>
           <ul className="space-y-2 text-sm">
-            <li><Link href="/" className="hover:text-white">Catálogo</Link></li>
-            <li><Link href="/providers" className="hover:text-white">Normas para proveedores</Link></li>
-            <li><Link href="/anfitrion" className="hover:text-white">Publicar mi negocio</Link></li>
-            <li><Link href="/contacto" className="hover:text-white">Contacto</Link></li>
+            <li><Link href="/" className="font-bold text-marino hover:underline">Catálogo</Link></li>
+            <li><Link href="/eventos" className="font-bold text-marino hover:underline">Eventos</Link></li>
+            <li><Link href="/blog" className="font-bold text-marino hover:underline">Blog de viajes</Link></li>
+            <li><Link href="/anfitrion" className="font-bold text-marino hover:underline">Publicar mi negocio</Link></li>
+            <li><Link href="/operadores" className="font-bold text-marino hover:underline">Para Agencias / Partners B2B</Link></li>
+            <li><Link href="/providers" className="font-bold text-marino hover:underline">Normas para proveedores</Link></li>
+            <li><Link href="/contacto" className="font-bold text-marino hover:underline">Contacto</Link></li>
             <li>
               <a
                 href={whatsappLink(SUPPORT_WHATSAPP, MENSAJE_SOPORTE)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 hover:text-white"
+                className="inline-flex items-center gap-1.5 font-bold text-marino hover:underline"
               >
                 <MessageCircle size={14} aria-hidden /> Soporte Casa Abierta
               </a>
@@ -480,41 +567,38 @@ function Footer() {
           </ul>
         </div>
         <div>
-          <h3 className="text-white font-bold text-sm uppercase tracking-wider mb-3">Confianza</h3>
+          <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Confianza</h3>
           <ul className="space-y-2 text-sm">
-            <li><Link href="/about" className="hover:text-white">Sobre el proyecto</Link></li>
-            <li><Link href="/antifraud" className="hover:text-white">Política antifraude</Link></li>
-            <li><Link href="/privacy" className="hover:text-white">Privacidad</Link></li>
-            <li><Link href="/terms" className="hover:text-white">Términos</Link></li>
+            <li><Link href="/como-funciona" className="font-bold text-marino hover:underline">Cómo funciona</Link></li>
+            <li><Link href="/about" className="font-bold text-marino hover:underline">Sobre el proyecto</Link></li>
+            <li><Link href="/status" className="font-bold text-marino hover:underline">Estado de la plataforma</Link></li>
+            <li><Link href="/faq" className="font-bold text-marino hover:underline">Preguntas frecuentes</Link></li>
+            <li><Link href="/politica-de-cancelacion" className="font-bold text-marino hover:underline">Política de cancelación</Link></li>
+            <li><Link href="/seguridad" className="font-bold text-marino hover:underline">Seguridad y sello Verificado</Link></li>
+            <li><Link href="/antifraud" className="font-bold text-marino hover:underline">Política antifraude</Link></li>
+            <li><Link href="/privacy" className="font-bold text-marino hover:underline">Privacidad</Link></li>
+            <li><Link href="/terms" className="font-bold text-marino hover:underline">Términos</Link></li>
           </ul>
         </div>
         <div>
-          <h3 className="text-white font-bold text-sm uppercase tracking-wider mb-3">Redes</h3>
-          <ul className="space-y-2 text-sm">
-            <li className="text-white font-semibold">Fundador y responsable: Yoanny Guillén Vargas</li>
-            <li>Técnico en Programación, Control y Supervisión de Operaciones Turísticas; Diseñador de Aplicaciones de Servicios.</li>
-          </ul>
-          <p className="mt-3 text-xs text-azul-200 flex flex-wrap gap-1 items-center">
-            <span className="font-semibold text-white">Sígueme en redes:</span>
-            <a href="https://instagram.com/mirry.93" target="_blank" rel="noopener noreferrer" className="text-dorado hover:text-white underline decoration-dotted underline-offset-2">@mirry.93</a>
+          <h3 className="text-azul font-bold text-sm uppercase tracking-wider mb-3">Redes</h3>
+          <p className="text-sm font-bold text-marino">
+            Casa Abierta Cuba —{' '}
+            <span className="text-azul hover:underline">@casaabiertacuba</span>
           </p>
-          <p className="mt-3 text-xs font-semibold text-white">Casa Abierta Cuba — @casaabiertacuba</p>
           <div className="mt-1.5">
             <SocialsCasaAbierta />
           </div>
-        </div>
-        <div>
-          <h3 className="text-white font-bold text-sm uppercase tracking-wider mb-3">Créditos</h3>
-          <ul className="space-y-2 text-sm">
-            <li className="text-white font-semibold">Fundador y responsable: Yoanny Guillén Vargas</li>
-            <li>Técnico en Programación, Control y Supervisión de Operaciones Turísticas; Diseñador de Aplicaciones de Servicios.</li>
-          </ul>
+          <p className="mt-4 text-sm leading-relaxed">
+            <span className="font-semibold text-tinta">Fundador y responsable:</span> Yoanny Guillén Vargas, técnico
+            en Programación, Control y Supervisión de Operaciones Turísticas.
+          </p>
         </div>
       </div>
-      <div className="border-t border-azul">
+      <div className="border-t border-borde">
         <div className="mx-auto max-w-6xl px-4 py-4 text-xs flex flex-wrap items-center justify-center gap-2">
           <span>© 2026 Casa Abierta Cuba. Todos los derechos reservados.</span>
-          <span className="ml-2">Hecho con 🇨🇺 por @mirry.93</span>
+          <span className="ml-2">Hecho en Cuba 🇨🇺</span>
         </div>
       </div>
     </footer>

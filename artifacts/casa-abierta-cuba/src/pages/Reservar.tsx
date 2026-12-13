@@ -1,526 +1,373 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+/**
+ * Página pública de solicitud de reserva: /reservar/:id
+ *
+ * Se abre directo desde un enlace (campañas de WhatsApp, redes o correo) sin
+ * pasar por la ficha. Muestra solo los datos públicos del alojamiento: nombre,
+ * foto principal, provincia y precio. Nunca la dirección exacta, el teléfono
+ * ni el correo del anfitrión.
+ *
+ * Al enviar guarda la solicitud en `public.leads` como `pending` con el origen
+ * de la campaña (`utm_source`) o `reserva_link`. El trigger de notificaciones
+ * que ya existe en la tabla avisa al anfitrión por su cuenta.
+ */
+
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
-import { ArrowLeft, CalendarDays, Check, Minus, Plus, ShieldCheck, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft, CalendarCheck, ImageOff, MapPin, ShieldCheck } from 'lucide-react';
 import type { Business } from '@/lib/types';
-import { useAuth } from '@/lib/auth';
-import { createRequest, getBusiness } from '@/lib/marketplace';
+import { getBusiness } from '@/lib/marketplace';
+import { crearLead } from '@/lib/leads';
+import { origenReservaLink, utmSource } from '@/lib/leadSource';
+import { firstPhoto, photoTransform } from '@/lib/images';
 import { formatPrice } from '@/components/BusinessCard';
+import { CampoTrampa } from '@/components/CampoTrampa';
+import { Seo } from '@/components/Seo';
+import { AvisoError } from '@/components/AvisoError';
+import { SUPPORT_WHATSAPP, whatsappLink } from '@/lib/whatsapp';
+import {
+  MENSAJE_LIMITE,
+  esEnvioAutomatico,
+  puedeEnviar,
+  registrarEnvio,
+  validarEnlaces,
+  validarNombre,
+} from '@/lib/antiSpam';
 
-/** Una habitación sólo guarda cuántos adultos y niños lleva. */
-interface Habitacion {
-  adultos: number;
-  ninos: number;
+const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** WhatsApp: mínimo 8 dígitos, sin letras ni símbolos raros de más. */
+const MIN_DIGITOS_WHATSAPP = 8;
+
+/** Quita los parámetros de seguimiento de una ruta interna y los conserva. */
+function conUtm(ruta: string): string {
+  if (typeof window === 'undefined') return ruta;
+  const busqueda = window.location.search;
+  return busqueda && busqueda.length > 1 ? `${ruta}${busqueda}` : ruta;
 }
 
-const MAX_HABITACIONES = 10;
-const MAX_ADULTOS = 10;
-const MAX_NINOS = 10;
-
-/** Días entre dos fechas `yyyy-mm-dd`; 0 si el rango no es válido. */
-function nochesEntre(entrada: string, salida: string): number {
-  if (!entrada || !salida) return 0;
-  const a = Date.parse(`${entrada}T00:00:00Z`);
-  const b = Date.parse(`${salida}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return 0;
-  return Math.round((b - a) / 86_400_000);
-}
-
-/** Hoy en `yyyy-mm-dd`, para no dejar elegir fechas pasadas. */
-function hoyISO(): string {
+function hoyIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Suma un valor al contador dentro de los límites. */
-function limitar(valor: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, valor));
+interface Formulario {
+  nombre: string;
+  whatsapp: string;
+  email: string;
+  entrada: string;
+  salida: string;
+  personas: string;
+  mensaje: string;
 }
 
+const FORMULARIO_INICIAL: Formulario = {
+  nombre: '',
+  whatsapp: '',
+  email: '',
+  entrada: '',
+  salida: '',
+  personas: '2',
+  mensaje: '',
+};
+
 export default function Reservar() {
+  return <FormularioReserva />;
+}
+
+/**
+ * Mismo formulario, con el id ya resuelto por propiedad.
+ *
+ * Lo usa el enlace corto `/r/:slug`: muestra esta misma página sin cambiar la
+ * URL del navegador. En `/reservar/:id` el id se lee de la ruta.
+ */
+export function FormularioReserva({ businessId }: { businessId?: string } = {}) {
   const params = useParams<{ id: string }>();
-  const id = params?.id ?? '';
-  const { userId, profile, loading } = useAuth();
-  const { i18n } = useTranslation();
-  const en = (i18n.language ?? 'es').toLowerCase().startsWith('en');
-  /** Texto bilingüe: siempre se define en español e inglés. */
-  const t = (es: string, ingles: string) => (en ? ingles : es);
+  const id = businessId ?? params?.id ?? '';
+  const { t } = useTranslation();
 
   const [business, setBusiness] = useState<Business | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [noEncontrado, setNoEncontrado] = useState(false);
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
-  const [entrada, setEntrada] = useState('');
-  const [salida, setSalida] = useState('');
-  const [habitaciones, setHabitaciones] = useState<Habitacion[]>([{ adultos: 2, ninos: 0 }]);
-
-  const [nombre, setNombre] = useState('');
-  const [email, setEmail] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [pais, setPais] = useState('');
-
-  const [estado, setEstado] = useState<'idle' | 'enviando' | 'enviado'>('idle');
+  const [form, setForm] = useState<Formulario>(FORMULARIO_INICIAL);
+  const [trampa, setTrampa] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [enviada, setEnviada] = useState(false);
+  const abiertoEn = useRef(Date.now());
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    try {
-      const b = await getBusiness(id);
-      if (!b) {
-        setNoEncontrado(true);
-        return;
-      }
-      setBusiness(b);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('No se pudo cargar el negocio.', 'Could not load the business.'));
-    } finally {
-      setCargando(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Origen de la campaña: se fija al abrir la página y no cambia al escribir.
+  const [source] = useState(() => origenReservaLink());
+  const [utm] = useState(() => utmSource());
+
+  useEffect(() => {
+    let cancelado = false;
+    setEstado('cargando');
+    getBusiness(id)
+      .then((b) => {
+        if (cancelado) return;
+        if (!b) {
+          setEstado('error');
+          setErrorCarga('No encontramos ese alojamiento. Puede que ya no esté publicado.');
+          return;
+        }
+        setBusiness(b);
+        setEstado('listo');
+      })
+      .catch((e: unknown) => {
+        if (cancelado) return;
+        setEstado('error');
+        setErrorCarga(e instanceof Error ? e.message : 'No se pudo cargar el alojamiento.');
+      });
+    return () => {
+      cancelado = true;
+    };
   }, [id]);
 
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    if (business?.name) document.title = `${t('reserva.title')} · ${business.name} | Casa Abierta Cuba`;
+    else document.title = `${t('reserva.title')} | Casa Abierta Cuba`;
+  }, [business?.name, t]);
 
-  useEffect(() => {
-    document.title = t('Solicitar reserva | Casa Abierta Cuba', 'Booking request | Casa Abierta Cuba');
-  }, [en]);
+  const campo = (clave: keyof Formulario) => ({
+    value: form[clave],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm((prev) => ({ ...prev, [clave]: e.target.value })),
+  });
 
-  /* Rellena los datos del viajero con su perfil, sin pisar lo que ya escribió. */
-  useEffect(() => {
-    if (!profile) return;
-    setNombre((v) => v || profile.full_name || '');
-    setEmail((v) => v || profile.email || '');
-    setWhatsapp((v) => v || profile.phone || '');
-    setPais((v) => v || profile.country || '');
-  }, [profile]);
-
-  const noches = useMemo(() => nochesEntre(entrada, salida), [entrada, salida]);
-  const adultos = habitaciones.reduce((s, h) => s + h.adultos, 0);
-  const ninos = habitaciones.reduce((s, h) => s + h.ninos, 0);
-  const huespedes = adultos + ninos;
-
-  const precioNoche = typeof business?.price_amount === 'number' ? business.price_amount : null;
-  const total = precioNoche !== null && noches > 0 ? precioNoche * noches * habitaciones.length : null;
-  const moneda = (business?.price_currency || 'USD').toUpperCase();
-  const precioMostrado = business ? formatPrice(business) : null;
-
-  function cambiarHabitacion(indice: number, campo: keyof Habitacion, delta: number) {
-    setHabitaciones((prev) =>
-      prev.map((h, i) => {
-        if (i !== indice) return h;
-        const min = campo === 'adultos' ? 1 : 0;
-        return { ...h, [campo]: limitar(h[campo] + delta, min, campo === 'adultos' ? MAX_ADULTOS : MAX_NINOS) };
-      }),
-    );
-  }
-
-  function agregarHabitacion() {
-    setHabitaciones((prev) => (prev.length >= MAX_HABITACIONES ? prev : [...prev, { adultos: 2, ninos: 0 }]));
-  }
-
-  function quitarHabitacion(indice: number) {
-    setHabitaciones((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== indice)));
-  }
-
-  /** El desglose y el país viajan dentro de `message`: la BD no cambia. */
-  function construirMensaje(): string {
-    const lineas = [
-      `${t('Solicitud de reserva', 'Booking request')} — ${business?.name ?? ''}`,
-      `${t('Entrada', 'Check-in')}: ${entrada}`,
-      `${t('Salida', 'Check-out')}: ${salida}`,
-      `${t('Noches', 'Nights')}: ${noches}`,
-      `${t('Habitaciones', 'Rooms')}: ${habitaciones.length}`,
-      ...habitaciones.map(
-        (h, i) =>
-          `${t('Habitación', 'Room')} ${i + 1}: ${h.adultos} ${t('adultos', 'adults')}${
-            h.ninos > 0 ? `, ${h.ninos} ${t('niños', 'children')}` : ''
-          }`,
-      ),
-      `${t('Huéspedes', 'Guests')}: ${huespedes}`,
-      `${t('Precio estimado', 'Estimated price')}: ${
-        total !== null
-          ? `$${total} ${moneda}`
-          : t('Te confirmaremos el precio por WhatsApp', 'We will confirm the price on WhatsApp')
-      }`,
-      `${t('Nombre', 'Name')}: ${nombre}`,
-      `Email: ${email}`,
-      `WhatsApp: ${whatsapp}`,
-      `${t('País', 'Country')}: ${pais}`,
-    ];
-    return lineas.join('\n');
-  }
-
-  async function enviar(e: FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    if (!userId || !business) return;
-    if (noches <= 0) {
-      setError(t('La salida debe ser posterior a la entrada.', 'Check-out must be after check-in.'));
+    if (enviando || !business) return;
+
+    if (esEnvioAutomatico(trampa, abiertoEn.current)) {
+      // Robot: se muestra el éxito normal sin guardar nada.
+      setError(null);
+      setEnviada(true);
       return;
     }
-    setEstado('enviando');
+
+    const errorNombre = validarNombre(form.nombre);
+    if (errorNombre) return setError(String(t('reserva.err_name')));
+
+    if (!CORREO_VALIDO.test(form.email.trim())) return setError(String(t('reserva.err_email')));
+
+    if (form.whatsapp.replace(/\D/g, '').length < MIN_DIGITOS_WHATSAPP) {
+      return setError(String(t('reserva.err_phone')));
+    }
+
+    if (!form.entrada || !form.salida) return setError(String(t('reserva.err_dates')));
+    if (!(new Date(form.salida) > new Date(form.entrada))) {
+      return setError(String(t('reserva.err_order')));
+    }
+
+    const personas = Number.parseInt(form.personas, 10);
+    if (!Number.isFinite(personas) || personas < 1 || personas > 20) {
+      return setError(String(t('reserva.err_guests')));
+    }
+
+    const errorEnlaces = validarEnlaces(form.mensaje);
+    if (errorEnlaces) return setError(errorEnlaces);
+
+    if (!puedeEnviar('solicitudes')) return setError(MENSAJE_LIMITE);
+
+    setEnviando(true);
+    setError(null);
     try {
-      await createRequest({
-        requesterId: userId,
+      await crearLead({
         businessId: business.id,
-        message: construirMensaje(),
-        serviceRequested: business.service_type || 'reserva',
-        contactEmail: email,
+        hostId: business.owner_id ?? null,
+        fullName: form.nombre,
+        email: form.email,
+        phone: form.whatsapp,
+        checkIn: form.entrada,
+        checkOut: form.salida,
+        guests: personas,
+        budget: '',
+        message: form.mensaje,
+        source,
       });
-      setEstado('enviado');
+      registrarEnvio('solicitudes');
+      setEnviada(true);
     } catch (err) {
-      setEstado('idle');
-      setError(err instanceof Error ? err.message : t('No se pudo enviar la solicitud.', 'Could not send the request.'));
+      // El error llega con texto útil (tabla ausente, RLS, red).
+      setError(err instanceof Error ? err.message : String(t('reserva.err_send')));
+    } finally {
+      setEnviando(false);
     }
   }
 
-  /* Pasos visuales: el 0 es el formulario, el 1 la confirmación. */
-  const pasoActivo = estado === 'enviado' ? 1 : 0;
-  const pasos = [
-    t('Solicitud', 'Request'),
-    t('Confirmación', 'Confirmation'),
-    t('Coordinación', 'Coordination'),
-  ];
-
-  if (cargando || loading) {
+  if (estado === 'cargando') {
     return (
       <div className="page-shell">
-        <div className="rounded-2xl bg-white p-8 text-center font-extrabold text-azul">
-          {t('Cargando…', 'Loading…')}
-        </div>
+        <div className="h-44 animate-pulse rounded-2xl bg-azul/10" />
+        <div className="mt-4 h-6 w-2/3 animate-pulse rounded-full bg-azul/10" />
+        <div className="mt-3 h-4 w-1/2 animate-pulse rounded-full bg-azul/10" />
+        <span className="sr-only">{t('common.loading')}</span>
       </div>
     );
   }
 
-  if (noEncontrado || !business) {
+  if (estado === 'error' || !business) {
     return (
       <div className="page-shell">
-        <div className="rounded-2xl bg-white p-6 text-center">
-          <p className="font-extrabold text-azul">
-            {t('No encontramos ese negocio.', 'We could not find that business.')}
-          </p>
-          <Link href="/" className="mt-4 inline-block font-extrabold text-azul underline">
-            {t('Volver al catálogo', 'Back to the catalogue')}
-          </Link>
-        </div>
+        <AvisoError mensaje={errorCarga} />
+        <Link href={conUtm('/alojamientos')} className="button-ghost mt-4 inline-flex">
+          <ArrowLeft size={16} aria-hidden /> {t('reserva.back_catalog')}
+        </Link>
       </div>
     );
   }
 
-  if (!userId) {
-    return (
-      <div className="page-shell">
-        <div className="rounded-2xl bg-white p-6 text-center">
-          <h1 className="text-2xl font-extrabold text-azul">
-            {t('Inicia sesión para reservar', 'Sign in to book')}
-          </h1>
-          <p className="mt-2 text-sm font-semibold text-tinta/70">
-            {t(
-              'Solo necesitamos tu cuenta para enviar la solicitud al anfitrión.',
-              'We only need your account to send the request to the host.',
-            )}
-          </p>
-          <Link
-            href="/entrar"
-            className="mt-4 inline-block rounded-full bg-azul px-6 py-3 font-extrabold text-white"
-          >
-            {t('Entrar', 'Sign in')}
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
+  const precio = formatPrice(business) ?? String(t('reserva.no_price'));
+  const lugar = [business.municipality, business.province].filter(Boolean).join(', ');
+  const rutaSeo = `/reservar/${business.id}`;
+  const mensajeWhatsapp = String(t('reserva.whatsapp_message', { house: business.name }));
+  const enlaceWhatsapp = whatsappLink(SUPPORT_WHATSAPP, mensajeWhatsapp);
 
   return (
-    <div className="page-shell bg-white">
+    <div className="mx-auto max-w-3xl px-4 pb-24 pt-4">
+      <Seo
+        title={`${t('reserva.title')} · ${business.name} | Casa Abierta Cuba`}
+        description={String(t('reserva.seo_description', { house: business.name, place: lugar }))}
+        path={rutaSeo}
+        image={foto ? foto : null}
+      />
+
       <Link
-        href={`/negocio/${business.id}`}
-        className="inline-flex items-center gap-1 text-sm font-extrabold text-azul hover:underline"
+        href={conUtm(`/negocio/${business.id}`)}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-azul hover:underline"
       >
-        <ArrowLeft size={15} aria-hidden /> {t('Volver a la ficha', 'Back to the listing')}
+        <ArrowLeft size={16} aria-hidden /> {t('reserva.view_listing')}
       </Link>
 
-      <header className="mt-4">
-        <h1 className="text-3xl font-extrabold text-azul">{t('Solicitar reserva', 'Booking request')}</h1>
-        <p className="mt-1 text-sm font-semibold text-tinta/70">{business.name}</p>
-      </header>
-
-      {/* Pasos: Solicitud > Confirmación > Coordinación */}
-      <ol className="mt-5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide">
-        {pasos.map((paso, i) => (
-          <li key={paso} className="flex flex-1 items-center gap-2">
-            <span
-              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
-                i <= pasoActivo ? 'bg-azul text-white' : 'bg-arena-2 text-tinta/60'
-              }`}
-            >
-              {i < pasoActivo ? <Check size={14} aria-hidden /> : i + 1}
-            </span>
-            <span className={i <= pasoActivo ? 'text-azul' : 'text-tinta/50'}>{paso}</span>
-            {i < pasos.length - 1 && <span aria-hidden className="h-px flex-1 bg-arena-2" />}
-          </li>
-        ))}
-      </ol>
-
-      {estado === 'enviado' ? (
-        <section className="mt-6 rounded-2xl border border-arena-2 bg-white p-6">
-          <p className="inline-flex items-center gap-2 text-xl font-extrabold text-azul">
-            <Check size={20} aria-hidden /> {t('Solicitud enviada', 'Request sent')}
+      {/* Datos públicos: foto principal, nombre, provincia y precio. */}
+      <div className="mt-3 overflow-hidden rounded-2xl border border-borde bg-white shadow-sm">
+        <div className="aspect-[4/3] w-full bg-superficie sm:aspect-[16/9]">
+          {foto ? (
+            <img
+              src={photoTransform(foto, 900, 70)}
+              alt={`${business.name}`}
+              loading="eager"
+              decoding="async"
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                const el = e.currentTarget as HTMLImageElement;
+                if (el.dataset.originalFallback === '1') return;
+                el.dataset.originalFallback = '1';
+                el.src = foto;
+              }}
+            />
+          ) : (
+            <div className="grid h-full w-full place-items-center text-white/60">
+              <ImageOff size={34} aria-hidden />
+            </div>
+          )}
+        </div>
+        <div className="p-4 sm:p-5">
+          <h1 className="text-xl font-bold text-tinta sm:text-2xl">{business.name}</h1>
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-tinta/70">
+            <MapPin size={15} aria-hidden className="shrink-0 text-verde-700" />
+            {lugar || '—'}
           </p>
-          <p className="mt-2 text-sm font-semibold text-tinta/75">
-            {t(
-              'El anfitrión revisará tus fechas y te responderá por WhatsApp o email.',
-              'The host will review your dates and reply by WhatsApp or email.',
-            )}
+          <p className="mt-2 text-base font-bold text-tinta">
+            <span className="text-azul">{precio}</span>
+            {formatPrice(business) && <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.per_night')}</span>}
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link href="/solicitudes" className="rounded-full bg-azul px-6 py-3 font-extrabold text-white">
-              {t('Ver mis solicitudes', 'See my requests')}
+        </div>
+      </div>
+
+      {enviada ? (
+        <div className="mt-5 rounded-2xl border border-borde bg-white p-5 shadow-sm" role="status">
+          <h2 className="text-lg font-extrabold text-azul">{t('reserva.success_title')}</h2>
+          <p className="mt-2 text-sm text-tinta/75">{business.name} · {lugar}</p>
+          <a
+            href={enlaceWhatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-[#25D366] px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-[#25D366]/25 transition hover:bg-[#1EBE5A]"
+          >
+            {t('reserva.whatsapp_button')}
+          </a>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Link href={conUtm(`/negocio/${business.id}`)} className="button-ghost inline-flex">
+              {t('reserva.view_listing')}
             </Link>
-            <Link
-              href={`/negocio/${business.id}`}
-              className="rounded-full border border-arena-2 px-6 py-3 font-extrabold text-azul"
-            >
-              {t('Volver a la ficha', 'Back to the listing')}
+            <Link href={conUtm('/alojamientos')} className="button-ghost inline-flex">
+              {t('reserva.back_catalog')}
             </Link>
           </div>
-        </section>
+        </div>
       ) : (
-        <form onSubmit={enviar} className="mt-6 space-y-5">
-          {/* 1. Fechas */}
-          <section className="rounded-2xl border border-arena-2 bg-white p-5">
-            <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-azul">
-              <CalendarDays size={18} aria-hidden /> {t('Fechas', 'Dates')}
-            </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-extrabold text-azul" htmlFor="entrada">
-                {t('Entrada', 'Check-in')}
-                <input
-                  id="entrada"
-                  type="date"
-                  required
-                  min={hoyISO()}
-                  value={entrada}
-                  onChange={(e) => setEntrada(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-              <label className="block text-sm font-extrabold text-azul" htmlFor="salida">
-                {t('Salida', 'Check-out')}
-                <input
-                  id="salida"
-                  type="date"
-                  required
-                  min={entrada || hoyISO()}
-                  value={salida}
-                  onChange={(e) => setSalida(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-            </div>
-            <p className="mt-2 text-sm font-semibold text-tinta/60">
-              {noches > 0
-                ? `${noches} ${noches === 1 ? t('noche', 'night') : t('noches', 'nights')}`
-                : t('Elige entrada y salida.', 'Choose check-in and check-out.')}
-            </p>
-          </section>
+        <form onSubmit={enviar} className="relative mt-5 grid gap-3 rounded-2xl border border-borde bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5">
+          <CampoTrampa id="reserva-website" valor={trampa} onCambio={setTrampa} />
+          {utm && <input type="hidden" name="utm_source" value={utm} readOnly />}
+          <p className="sm:col-span-2 text-sm text-tinta/65">{t('reserva.intro')}</p>
 
-          {/* 2. Habitaciones, adultos y niños */}
-          <section className="rounded-2xl border border-arena-2 bg-white p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-azul">
-                <Users size={18} aria-hidden /> {t('Habitaciones', 'Rooms')}
-              </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => quitarHabitacion(habitaciones.length - 1)}
-                  disabled={habitaciones.length <= 1}
-                  aria-label={t('Quitar habitación', 'Remove room')}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul disabled:opacity-40"
-                >
-                  <Minus size={16} aria-hidden />
-                </button>
-                <span className="w-6 text-center text-lg font-extrabold text-azul">{habitaciones.length}</span>
-                <button
-                  type="button"
-                  onClick={agregarHabitacion}
-                  disabled={habitaciones.length >= MAX_HABITACIONES}
-                  aria-label={t('Añadir habitación', 'Add room')}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul disabled:opacity-40"
-                >
-                  <Plus size={16} aria-hidden />
-                </button>
-              </div>
-            </div>
+          <label className="sm:col-span-2">
+            <span className="field-label">{t('reserva.name')}</span>
+            <input className="field-input" type="text" required maxLength={120} autoComplete="name" {...campo('nombre')} />
+          </label>
 
-            <ul className="mt-4 space-y-3">
-              {habitaciones.map((h, i) => (
-                <li key={i} className="rounded-xl border border-arena-2 p-4">
-                  <p className="font-extrabold text-azul">
-                    {t('Habitación', 'Room')} {i + 1}
-                  </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-tinta/80">{t('Adultos', 'Adults')}</p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => cambiarHabitacion(i, 'adultos', -1)}
-                          aria-label={t('Quitar adulto', 'Remove adult')}
-                          className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul"
-                        >
-                          <Minus size={15} aria-hidden />
-                        </button>
-                        <span className="w-8 text-center font-extrabold text-azul">{h.adultos}</span>
-                        <button
-                          type="button"
-                          onClick={() => cambiarHabitacion(i, 'adultos', 1)}
-                          aria-label={t('Añadir adulto', 'Add adult')}
-                          className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul"
-                        >
-                          <Plus size={15} aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-sm font-extrabold text-tinta/80">{t('Niños', 'Children')}</p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => cambiarHabitacion(i, 'ninos', -1)}
-                          aria-label={t('Quitar niño', 'Remove child')}
-                          className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul"
-                        >
-                          <Minus size={15} aria-hidden />
-                        </button>
-                        <span className="w-8 text-center font-extrabold text-azul">{h.ninos}</span>
-                        <button
-                          type="button"
-                          onClick={() => cambiarHabitacion(i, 'ninos', 1)}
-                          aria-label={t('Añadir niño', 'Add child')}
-                          className="grid h-9 w-9 place-items-center rounded-full border border-arena-2 text-azul"
-                        >
-                          <Plus size={15} aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <label>
+            <span className="field-label">{t('reserva.whatsapp')}</span>
+            <input
+              className="field-input"
+              type="tel"
+              required
+              inputMode="tel"
+              maxLength={40}
+              autoComplete="tel"
+              placeholder="+53 5 1234567"
+              {...campo('whatsapp')}
+            />
+          </label>
 
-          {/* 3. Resumen de ocupación y precio estimado */}
-          <section className="rounded-2xl border border-arena-2 bg-white p-5">
-            <h2 className="text-lg font-extrabold text-azul">{t('Resumen', 'Summary')}</h2>
-            <dl className="mt-3 space-y-1 text-sm font-semibold text-tinta/80">
-              <div className="flex justify-between gap-3">
-                <dt>{t('Huéspedes', 'Guests')}</dt>
-                <dd className="font-extrabold text-azul">
-                  {huespedes} ({adultos} {t('adultos', 'adults')}
-                  {ninos > 0 ? `, ${ninos} ${t('niños', 'children')}` : ''})
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt>{t('Habitaciones', 'Rooms')}</dt>
-                <dd className="font-extrabold text-azul">{habitaciones.length}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt>{t('Noches', 'Nights')}</dt>
-                <dd className="font-extrabold text-azul">{noches}</dd>
-              </div>
-            </dl>
-            <p className="mt-3 rounded-xl bg-arena p-4 font-extrabold text-azul">
-              {total !== null
-                ? `${t('Precio estimado', 'Estimated price')}: $${total} ${moneda}`
-                : t('Te confirmaremos el precio', 'We will confirm the price')}
-            </p>
-            {precioMostrado && total !== null && (
-              <p className="mt-1 text-xs font-semibold text-tinta/55">
-                {precioMostrado}
-                {business.service_type === 'alojamiento' ? ` / ${t('noche', 'night')}` : ''} × {noches}{' '}
-                {t('noches', 'nights')} × {habitaciones.length}{' '}
-                {t('habitaciones', 'rooms')}
-              </p>
-            )}
-          </section>
+          <label>
+            <span className="field-label">{t('reserva.email')}</span>
+            <input className="field-input" type="email" required maxLength={160} autoComplete="email" {...campo('email')} />
+          </label>
 
-          {/* 4. Aviso destacado: la app no cobra */}
-          <p className="rounded-2xl border-2 border-azul bg-white p-4 text-center text-base font-extrabold text-azul">
-            {t('No pagarás nada al enviar esta solicitud', 'You will pay nothing to send this request')}
-          </p>
+          <label>
+            <span className="field-label">{t('reserva.check_in')}</span>
+            <input className="field-input" type="date" required min={hoyIso()} {...campo('entrada')} />
+          </label>
 
-          {/* 6. Datos del cliente */}
-          <section className="rounded-2xl border border-arena-2 bg-white p-5">
-            <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-azul">
-              <ShieldCheck size={18} aria-hidden /> {t('Tus datos', 'Your details')}
-            </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-extrabold text-azul" htmlFor="nombre">
-                {t('Nombre', 'Name')}
-                <input
-                  id="nombre"
-                  required
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-              <label className="block text-sm font-extrabold text-azul" htmlFor="email">
-                Email
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-              <label className="block text-sm font-extrabold text-azul" htmlFor="whatsapp">
-                WhatsApp
-                <input
-                  id="whatsapp"
-                  required
-                  value={whatsapp}
-                  onChange={(e) => setWhatsapp(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-              <label className="block text-sm font-extrabold text-azul" htmlFor="pais">
-                {t('País', 'Country')}
-                <input
-                  id="pais"
-                  required
-                  value={pais}
-                  onChange={(e) => setPais(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-arena-2 bg-white px-4 py-3 font-semibold text-tinta"
-                />
-              </label>
-            </div>
-            <p className="mt-3 text-xs font-semibold text-tinta/55">
-              {t(
-                'Tus datos solo se usan para coordinar esta solicitud con el anfitrión.',
-                'Your details are only used to coordinate this request with the host.',
-              )}
-            </p>
-          </section>
+          <label>
+            <span className="field-label">{t('reserva.check_out')}</span>
+            <input className="field-input" type="date" required min={form.entrada || hoyIso()} {...campo('salida')} />
+          </label>
+
+          <label>
+            <span className="field-label">{t('reserva.guests')}</span>
+            <input className="field-input" type="number" inputMode="numeric" required min={1} max={20} {...campo('personas')} />
+          </label>
+
+          <label className="sm:col-span-2">
+            <span className="field-label">{t('reserva.message')}</span>
+            <textarea
+              className="field-input"
+              rows={3}
+              maxLength={1000}
+              placeholder={String(t('reserva.message_placeholder'))}
+              {...campo('mensaje')}
+            />
+          </label>
 
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">
+            <p className="sm:col-span-2 text-sm font-semibold text-terracota-700" role="alert">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={estado === 'enviando'}
-            className="w-full rounded-full bg-azul px-6 py-4 text-base font-extrabold text-white disabled:opacity-60"
-          >
-            {estado === 'enviando' ? t('Enviando…', 'Sending…') : t('Enviar solicitud', 'Send request')}
-          </button>
+          <div className="sm:col-span-2">
+            <button type="submit" className="button-primary w-full" disabled={enviando}>
+              <CalendarCheck size={18} aria-hidden /> {enviando ? t('reserva.sending') : t('reserva.submit')}
+            </button>
+            <p className="mt-2 inline-flex items-start gap-1.5 text-xs text-tinta/55">
+              <ShieldCheck size={14} aria-hidden className="mt-0.5 shrink-0 text-verde-700" />
+              {t('reserva.privacy')}
+            </p>
+          </div>
         </form>
       )}
     </div>

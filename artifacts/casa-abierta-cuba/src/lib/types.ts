@@ -47,6 +47,8 @@ export interface Business {
   experience_details: string;
   recommended_for: string[];
   lgbt_friendly: boolean;
+  /** Enlaces privados del partner: solo se muestran tras enviar una solicitud. */
+  partner_links?: string | null;
   /** Negocios destacados: se muestran primero y con sello Premium. */
   featured?: boolean | null;
   verified?: boolean;
@@ -67,6 +69,11 @@ export interface Business {
   slug?: string;
   schedule?: string | null;
   capacity?: number | null;
+  /** Comodidades del alojamiento (columnas de `businesses`). */
+  beds_count?: number | null;
+  has_ac?: boolean | null;
+  has_private_bath?: boolean | null;
+  has_pool?: boolean | null;
   textos_adicionales?: string | null;
   descuentos?: string | null;
   pourquoi_traveler?: string | null;
@@ -77,6 +84,8 @@ export interface Business {
   /** Promedio de reseñas, cuando la fuente lo expone (opcional). */
   rating?: number | null;
   review_count?: number | null;
+  /** Clics de contacto acumulados en la ficha (contador del negocio). */
+  contacts_generated?: number | null;
   // Campos calculados por el mapeador (no vienen de la BD directamente).
   photos?: string[];
 }
@@ -103,6 +112,10 @@ export interface Review {
   reviewer_id?: string | null;
   /** Autor de las reseñas escritas desde la ficha pública. */
   user_id?: string | null;
+  /** Nombre escrito a mano en la reseña anónima (migración 015). */
+  author_name?: string | null;
+  /** `pending` hasta que el equipo la aprueba; la ficha solo lee `approved`. */
+  status?: 'pending' | 'approved';
   rating: number;
   comment: string;
   created_at: string;
@@ -120,6 +133,46 @@ export interface Report {
 
 export interface ContactLead {
   business_id: string;
+  created_at: string;
+}
+
+/** Estado de una solicitud de reserva (lead de la ficha pública). */
+export type LeadStatus = 'pending' | 'contacted' | 'booked';
+
+export interface Lead {
+  id: string;
+  business_id: string;
+  /** Anfitrión destinatario (`businesses.owner_id`). */
+  host_id: string | null;
+  /** Nombre, correo y teléfono del viajero (columnas reales de `leads`). */
+  tourist_name: string;
+  tourist_email: string;
+  tourist_phone: string;
+  /** Fechas en formato ISO corto (YYYY-MM-DD). */
+  check_in: string | null;
+  check_out: string | null;
+  guests: number | null;
+  budget: string | null;
+  message: string | null;
+  /** Origen de la visita (UTM o referrer). Null si la columna no existe o no hay dato. */
+  source?: string | null;
+  status: LeadStatus;
+  /** Negocio de la solicitud cuando la consulta lo trae con `businesses(...)`.
+   *  `host_name` y `phone` se leen solo en el panel de administración. */
+  business?: {
+    title?: string | null;
+    name?: string | null;
+    host_name?: string | null;
+    phone?: string | null;
+  } | null;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  lead_id: string;
+  sender_type: 'tourist' | 'host';
+  content: string;
   created_at: string;
 }
 

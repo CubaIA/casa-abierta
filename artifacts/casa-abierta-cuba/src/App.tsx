@@ -2,6 +2,9 @@ import { Route, Switch, useLocation } from 'wouter';
 import { lazy, Suspense, useEffect } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { Layout } from '@/components/Layout';
+import { StatusPage } from '@/pages/Status';
+import { BlogPage } from '@/pages/Blog';
+import { BlogPost } from '@/pages/BlogPost';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { useAuth } from '@/lib/auth';
 import NotFound from '@/pages/not-found';
@@ -10,12 +13,20 @@ import { InformationPage } from '@/pages/information';
 const Home = lazy(() => import('@/pages/Home'));
 const BusinessDetail = lazy(() => import('@/pages/BusinessDetail'));
 const Reservar = lazy(() => import('@/pages/Reservar'));
+const ReservaCorta = lazy(() => import('@/pages/ReservaCorta'));
 const Entrar = lazy(() => import('@/pages/Entrar'));
 const MisSolicitudes = lazy(() => import('@/pages/MisSolicitudes'));
 const Favoritos = lazy(() => import('@/pages/Favoritos'));
 const Anfitrion = lazy(() => import('@/pages/Anfitrion'));
 const Admin = lazy(() => import('@/pages/Admin'));
+const Agencia = lazy(() => import('@/pages/Agencia'));
+const Faq = lazy(() => import('@/pages/Faq'));
+const PoliticaCancelacion = lazy(() => import('@/pages/PoliticaCancelacion'));
+const Seguridad = lazy(() => import('@/pages/Seguridad'));
+const ChatLead = lazy(() => import('@/pages/ChatLead'));
 const Contacto = lazy(() => import('@/pages/Contacto'));
+const Partners = lazy(() => import('@/pages/Partners'));
+const ComoFunciona = lazy(() => import('@/pages/ComoFunciona'));
 const ChatIA = lazy(() => import('@/pages/ChatIA'));
 const Perfil = lazy(() => import('@/pages/Perfil'));
 const UpdatePassword = lazy(() => import('@/pages/UpdatePassword'));
@@ -28,6 +39,8 @@ const Taxis = lazy(() => import('@/pages/sections/Taxis'));
 const Concierge = lazy(() => import('@/pages/sections/Concierge'));
 const LGBTQ = lazy(() => import('@/pages/sections/LGBTQ'));
 const Legal = lazy(() => import('@/pages/sections/Legal'));
+const Verificacion = lazy(() => import('@/pages/Verificacion'));
+const Eventos = lazy(() => import('@/pages/Eventos'));
 
 
 function ScrollToTop() {
@@ -87,8 +100,11 @@ export default function App() {
               <Route path="/concierge" component={Concierge} />
               <Route path="/lgbtq" component={LGBTQ} />
               <Route path="/legal" component={Legal} />
+              <Route path="/verificacion" component={Verificacion} />
+              <Route path="/eventos" component={Eventos} />
               <Route path="/negocio/:id" component={BusinessDetail} />
               <Route path="/reservar/:id" component={Reservar} />
+              <Route path="/r/:slug" component={ReservaCorta} />
               <Route path="/entrar" component={Entrar} />
               <Route path="/perfil" component={Perfil} />
               <Route path="/update-password" component={UpdatePassword} />
@@ -96,7 +112,17 @@ export default function App() {
               <Route path="/favoritos" component={Favoritos} />
               <Route path="/anfitrion" component={Anfitrion} />
               <Route path="/admin" component={Admin} />
+              <Route path="/agencia" component={Agencia} />
+              <Route path="/faq" component={Faq} />
+              <Route path="/politica-de-cancelacion" component={PoliticaCancelacion} />
+              <Route path="/seguridad" component={Seguridad} />
+              <Route path="/chat/:id" component={ChatLead} />
               <Route path="/contacto" component={Contacto} />
+              <Route path="/operadores" component={Partners} />
+              <Route path="/como-funciona" component={ComoFunciona} />
+              <Route path="/status" component={StatusPage} />
+              <Route path="/blog" component={BlogPage} />
+              <Route path="/blog/:slug" component={BlogPost} />
               <Route path="/chat" component={ChatIA} />
               <Route path="/payment/success" component={PaymentSuccess} />
               <Route path="/payment/cancel" component={PaymentCancel} />

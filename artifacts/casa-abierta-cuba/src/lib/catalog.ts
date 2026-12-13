@@ -86,6 +86,15 @@ export const SERVICIOS_Y_EXPERIENCIAS = new Set([
   'artesanos',
 ]);
 
+/** Valores aceptados para la pestaña «Experiencias» (sin distinguir mayúsculas
+ *  ni espacios sobrantes: en la base de datos conviven 'experiencias' y
+ *  'Experiencias'). Las guías y los taxis tienen su propia sección. */
+const EXPERIENCIAS_KEYS = new Set(['experiencias']);
+
+export function esExperiencia(valor?: string): boolean {
+  return EXPERIENCIAS_KEYS.has((valor ?? '').trim().toLowerCase());
+}
+
 export interface CatalogFilterState {
   q: string;
   cat: string;
@@ -95,7 +104,22 @@ export interface CatalogFilterState {
 /** Aplica búsqueda por texto y filtros de categoría / LGBTQ+ sobre el catálogo. */
 export function filterBusinesses(lista: Business[], { q, cat, inclusivo }: CatalogFilterState): Business[] {
   let rows = lista;
-  if (cat !== CATALOG_ALL) rows = rows.filter((b) => b.service_type === cat);
+  // Cada pestaña devuelve sólo su categoría: Premium nunca mezcla tipos de servicio.
+  //   alojamiento → service_type === 'alojamiento' (las guías locales no entran)
+  //   gastronomia → service_type === 'gastronomia'
+  //   transporte  → service_type === 'transporte'
+  //   experiencias → sólo 'experiencias' (guías, taxis y demás tienen su sección)
+  if (cat !== CATALOG_ALL) {
+    if (cat === 'experiencias') {
+      rows = rows.filter((b) => esExperiencia(b.service_type));
+    } else {
+      rows = rows.filter((b) => b.service_type === cat);
+    }
+  }
+  // El mismo criterio de orden se aplica a TODAS las categorías: Premium
+  // siempre arriba, estrictamente por `featured === true` y nunca mezclando
+  // tipos de servicio.
+  rows = ordenarPremiumPrimero(rows);
   if (inclusivo) rows = rows.filter((b) => b.lgbt_friendly);
   const term = q.trim().toLowerCase();
   if (term) {
@@ -104,6 +128,34 @@ export function filterBusinesses(lista: Business[], { q, cat, inclusivo }: Catal
     );
   }
   return rows;
+}
+
+/** Ordena Premium (featured) primero DENTRO de la lista ya filtrada por categoría. */
+export function ordenarPorPremium(lista: Business[]): Business[] {
+  return [...lista].sort((a, b) => Number(b.featured === true) - Number(a.featured === true));
+}
+
+/** Ordena por orderKey en orden ascendente y los Premium (featured === true)
+ *  al principios de la lista, para que cada categoría empiece por los
+ *  negocios destacados sin mezclar categorías ni depender del orden de la BD.
+ *
+ *  El criterio es estricto y determinista:
+ *    - si `a` y `b` son Premium, se deja el orden original (estable).
+ *    - si sólo uno es Premium, ese va primero.
+ *    - si ninguno lo es, se compara el campo `orderKey` como texto.
+ *  `featured` se lee exactamente como viene de la BD: `true` (boolean).
+ */
+export function ordenarPremiumPrimero(lista: Business[]): Business[] {
+  return [...lista].sort((a, b) => {
+    const ap = a.featured === true;
+    const bp = b.featured === true;
+    if (ap && bp) return 0;
+    if (ap) return -1;
+    if (bp) return 1;
+    const ka = (a.orderKey ?? '').toString().toLowerCase();
+    const kb = (b.orderKey ?? '').toString().toLowerCase();
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
 }
 
 /** ¿Hay algún filtro activo que deba sustituir las filas por los resultados? */
@@ -123,7 +175,9 @@ export function groupCatalog(lista: Business[]): CatalogGroups {
   return {
     alojamientos: lista.filter((b) => b.service_type === 'alojamiento'),
     gastronomia: lista.filter((b) => b.service_type === 'gastronomia'),
-    servicios: lista.filter((b) => SERVICIOS_Y_EXPERIENCIAS.has(b.service_type)),
+    // «Servicios y experiencias»: transporte y demás (guías, tours, actividades).
+    // Los guías locales (guia_local) pasan aquí, no en alojamientos.
+    servicios: lista.filter((b) => b.service_type !== 'alojamiento' && b.service_type !== 'gastronomia'),
     inclusivos: lista.filter((b) => b.lgbt_friendly),
   };
 }

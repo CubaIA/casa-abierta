@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { BadgeCheck, CheckCircle2, FileCheck2, Flag, Inbox, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
+import { BadgeCheck, Building2, CalendarCheck, CheckCircle2, FileCheck2, Flag, ImageDown, Inbox, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
 import {
+  adminApproveReview,
   adminDeleteBusiness,
+  adminDeleteReview,
   adminEditBusiness,
   adminGetBusinessLegal,
   adminGetBusinessMintur,
@@ -10,6 +12,7 @@ import {
   adminListAllBusinesses,
   adminListAllRequests,
   adminListContactMessages,
+  adminListPendingReviews,
   adminListReports,
   adminListUsers,
   adminSetBusinessFeatured,
@@ -28,25 +31,32 @@ import {
   type AdminBusinessMintur,
 } from '@/lib/marketplace';
 import { AvisoError } from '@/components/AvisoError';
-import { removeBusinessImages, uploadBusinessImages } from '@/lib/storage';
+import { listarFotosStorage, optimizarFotoStorage, removeBusinessImages, uploadBusinessImages, type FotoStorage } from '@/lib/storage';
 import { resolvePhotos } from '@/lib/images';
 import { MENSAJE_PREMIUM, SUPPORT_WHATSAPP, whatsappLink } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
 import { adminCountContactLeads, type AdminContactLeads } from '@/lib/admin-contact-leads';
-import type { Business, BusinessRow, ContactMessage, Profile, Report, RequestStatus } from '@/lib/types';
+import type { Business, BusinessRow, ContactMessage, Lead, LeadStatus, Profile, Report, RequestStatus, Review } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
 import { BusinessForm } from './Anfitrion';
 import { AdminLayout, type AdminTabItem } from '@/components/AdminLayout';
+import { actualizarEstadoLead, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
+import { BotonChatLead } from '@/components/BotonChatLead';
+import { actualizarEstadoPartner, listarPartners, type Partner, type PartnerStatus } from '@/lib/partners';
 
-type Tab = 'businesses' | 'users' | 'requests' | 'reports' | 'messages';
+type Tab = 'businesses' | 'users' | 'requests' | 'leads' | 'reviews' | 'reports' | 'messages' | 'partners' | 'photos';
 
 /** Secciones del panel mostradas en la sidebar de administración. */
 const ADMIN_TABS: AdminTabItem[] = [
   { key: 'businesses', label: 'Negocios', icon: CheckCircle2 },
   { key: 'users', label: 'Usuarios', icon: Users },
   { key: 'requests', label: 'Solicitudes', icon: MessageSquare },
+  { key: 'leads', label: 'Solicitudes (Leads)', icon: CalendarCheck },
+  { key: 'reviews', label: 'Reseñas Pendientes', icon: Star },
   { key: 'reports', label: 'Reportes', icon: Flag },
   { key: 'messages', label: 'Mensajes', icon: Inbox },
+  { key: 'partners', label: 'Partners B2B', icon: Building2 },
+  { key: 'photos', label: 'Optimizar fotos', icon: ImageDown },
 ];
 
 export default function Admin() {
@@ -71,8 +81,12 @@ export default function Admin() {
       {tab === 'businesses' && <BusinessesTab onError={setError} />}
       {tab === 'users' && <UsersTab onError={setError} />}
       {tab === 'requests' && <RequestsTab onError={setError} />}
+      {tab === 'leads' && <LeadsTab onError={setError} />}
+      {tab === 'reviews' && <ReviewsTab onError={setError} />}
       {tab === 'reports' && <ReportsTab onError={setError} />}
       {tab === 'messages' && <MessagesTab onError={setError} />}
+      {tab === 'partners' && <PartnersTab onError={setError} />}
+      {tab === 'photos' && <PhotosTab onError={setError} />}
     </AdminLayout>
   );
 }
@@ -224,9 +238,10 @@ function BusinessesTab({ onError }: { onError: (m: string | null) => void }) {
               <span className={`badge ${b.legal_validated === true ? 'badge-green' : 'badge-neutral'}`}>
                 {b.legal_validated === true ? 'Legal validado' : 'Legal pendiente'}
               </span>
-              {/* Contadores de contacto silencioso (si la migración 011 está aplicada). */}
+              {/* Contador de contactos: la columna del negocio manda; si el
+                  proyecto aún no la tiene, se usa la tabla de leads (011). */}
               <span className="text-xs text-tinta/60">
-                Contactos generados: {contactLeads[b.id]?.count ?? '0'}
+                Contactos generados: {String(b.contacts_generated ?? contactLeads[b.id]?.count ?? 0)}
               </span>
             </div>
           </div>
@@ -430,7 +445,11 @@ function BusinessEditor({
   const [precio, setPrecio] = useState(
     business.price_amount === null || business.price_amount === undefined ? '' : String(business.price_amount),
   );
-  const [moneda, setMoneda] = useState(business.price_currency ?? '');
+  const [moneda, setMoneda] = useState(business.price_currency ?? 'USD');
+  const [precioNoche, setPrecioNoche] = useState(
+    business.price_amount === null || business.price_amount === undefined ? '' : String(business.price_amount),
+  );
+  const [monedaNoche, setMonedaNoche] = useState(business.price_currency ?? 'USD');
   const horarioInicial = leerHorario(business.schedule);
   const [checkIn, setCheckIn] = useState(horarioInicial.check_in);
   const [checkOut, setCheckOut] = useState(horarioInicial.check_out);
@@ -578,7 +597,11 @@ function BusinessEditor({
         if (!supabase || !ownerId) {
           throw new Error('No hay sesión con Supabase: no se pueden subir fotos.');
         }
-        subidas = await uploadBusinessImages(ownerId, business.id, nuevas.map((n) => n.file));
+        let avisoFoto: string | null = null;
+        subidas = await uploadBusinessImages(ownerId, business.id, nuevas.map((n) => n.file), {
+          onError: (m) => { avisoFoto = m; },
+        });
+        if (avisoFoto) throw new Error(avisoFoto);
         if (!subidas.length) {
           throw new Error('No se pudieron subir las fotos: comprueba el formato (jpg/png/webp) y el tamaño.');
         }
@@ -666,6 +689,16 @@ function BusinessEditor({
     const url = fotos[i];
     setFotos(fotos.filter((_, j) => j !== i));
     setQuitadas((prev) => [...prev, url]);
+  };
+
+  /** Mueve una foto a la posición 0 del array: será la portada del catálogo. */
+  const usarComoPortada = (i: number) => {
+    setFotos((prev) => {
+      const copia = [...prev];
+      const [url] = copia.splice(i, 1);
+      if (url) copia.unshift(url);
+      return copia;
+    });
   };
 
   const quitarNueva = (i: number) => {
@@ -762,6 +795,29 @@ function BusinessEditor({
             value={serviceType}
             onChange={(e) => setServiceType(e.target.value)}
             placeholder="Ej. alojamiento, gastronomia"
+          />
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`edit-precio-${business.id}`}>Precio por noche (USD)</label>
+          <input
+            id={`edit-precio-${business.id}`}
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.01"
+            value={precioNoche}
+            onChange={(e) => setPrecioNoche(e.target.value)}
+            placeholder="0.00"
+          />
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`edit-moneda-${business.id}`}>Moneda</label>
+          <input
+            id={`edit-moneda-${business.id}`}
+            className="field-input"
+            value={monedaNoche}
+            onChange={(e) => setMonedaNoche(e.target.value)}
+            placeholder="USD"
           />
         </div>
         <div>
@@ -927,7 +983,13 @@ function BusinessEditor({
               key={url}
               className="relative inline-block h-20 w-20 overflow-hidden rounded-xl border border-arena-2 bg-azul-900"
             >
-              <img src={url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+              <img
+                src={url}
+                alt={`Foto ${i + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               {i === 0 && (
                 <span className="absolute left-0 top-0 rounded-br-md bg-azul px-1 py-0.5 text-[9px] font-extrabold uppercase text-white">
                   Portada
@@ -941,6 +1003,16 @@ function BusinessEditor({
               >
                 ✕
               </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Usar la foto ${i + 1} como portada`}
+                  className="absolute inset-x-0 bottom-0 z-10 bg-black/70 py-0.5 text-[9px] font-bold uppercase text-white hover:bg-black/85"
+                  onClick={() => usarComoPortada(i)}
+                >
+                  Usar como portada
+                </button>
+              )}
             </span>
           ))}
           {nuevas.map((n, i) => (
@@ -948,7 +1020,13 @@ function BusinessEditor({
               key={n.preview}
               className="relative inline-block h-20 w-20 overflow-hidden rounded-xl border-2 border-dashed border-azul bg-azul-900"
             >
-              <img src={n.preview} alt={`Foto nueva ${i + 1}`} className="h-full w-full object-cover" />
+              <img
+                src={n.preview}
+                alt={`Foto nueva ${i + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
               <span className="absolute left-0 top-0 rounded-br-md bg-verde px-1 py-0.5 text-[9px] font-extrabold uppercase text-white">
                 Nueva
               </span>
@@ -997,6 +1075,167 @@ function BusinessEditor({
         </button>
       </div>
     </form>
+  );
+}
+
+/* ---------------- Optimizar fotos ---------------- */
+
+const BYTES_MB = 1024 * 1024;
+/** Solo se listan fotos de más de 1.5 MB. */
+const UMBRAL_FOTOS = 1.5 * BYTES_MB;
+/** Lotes pequeños para no saturar la conexión. */
+const LOTE_OPTIMIZACION = 3;
+
+function mb(bytes: number): string {
+  return (bytes / BYTES_MB).toFixed(1);
+}
+
+/**
+ * Herramienta de administración para reducir fotos ya subidas.
+ * Primero lista (sin tocar nada); al confirmar, descarga y reemplaza cada foto
+ * en la misma ruta con upsert, así las URLs guardadas no cambian.
+ */
+function PhotosTab({ onError }: { onError: (m: string | null) => void }) {
+  const [fotos, setFotos] = useState<FotoStorage[] | null>(null);
+  const [escaneando, setEscaneando] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [avance, setAvance] = useState({ hechas: 0, total: 0 });
+  const [resultado, setResultado] = useState<{ procesadas: number; omitidas: number; ahorrado: number } | null>(null);
+
+  // Las HEIC no se pueden comprimir en el navegador: se listan, pero no se procesan.
+  const optimizables = (fotos ?? []).filter((f) => !f.heic);
+  const heicFotos = (fotos ?? []).filter((f) => f.heic);
+  const totalBytes = optimizables.reduce((suma, f) => suma + f.bytes, 0);
+  const totalHeic = heicFotos.reduce((suma, f) => suma + f.bytes, 0);
+
+  async function buscar() {
+    onError(null);
+    setResultado(null);
+    setEscaneando(true);
+    try {
+      setFotos(await listarFotosStorage(UMBRAL_FOTOS));
+    } catch (e) {
+      setFotos([]);
+      onError(e instanceof Error ? e.message : 'No se pudo leer el almacenamiento');
+    } finally {
+      setEscaneando(false);
+    }
+  }
+
+  async function optimizar() {
+    const lista = optimizables;
+    if (lista.length === 0) return;
+    const ok = window.confirm(
+      `Se descargarán y volverán a subir ${lista.length} fotos (${mb(totalBytes)} MB). Las URLs no cambian. ¿Continuar?`,
+    );
+    if (!ok) return;
+
+    onError(null);
+    setResultado(null);
+    setProcesando(true);
+    setAvance({ hechas: 0, total: lista.length });
+
+    let procesadas = 0;
+    let omitidas = 0;
+    let ahorrado = 0;
+
+    try {
+      for (let i = 0; i < lista.length; i += LOTE_OPTIMIZACION) {
+        const lote = lista.slice(i, i + LOTE_OPTIMIZACION);
+        const res = await Promise.allSettled(lote.map((f) => optimizarFotoStorage(f.path)));
+        for (const r of res) {
+          if (r.status === 'fulfilled') {
+            if (r.value.despues < r.value.antes) {
+              procesadas += 1;
+              ahorrado += r.value.antes - r.value.despues;
+            } else {
+              omitidas += 1;
+            }
+          } else {
+            omitidas += 1;
+          }
+        }
+        setAvance({ hechas: Math.min(i + LOTE_OPTIMIZACION, lista.length), total: lista.length });
+      }
+
+      setResultado({ procesadas, omitidas, ahorrado });
+      setFotos(await listarFotosStorage(UMBRAL_FOTOS));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'No se pudieron optimizar las fotos');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-gray-700 bg-[#10151c] p-4">
+        <h2 className="text-base font-extrabold text-dorado">Optimizar fotos del almacenamiento</h2>
+        <p className="mt-1 text-xs leading-relaxed text-gray-300">
+          Lista las fotos de más de 1.5 MB. Al confirmar, cada foto se comprime igual que al subirla (1600 px máx.,
+          JPEG 0.8) y se guarda en la misma ruta, así las URLs del catálogo no cambian.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="button-ghost !text-sm"
+            onClick={() => void buscar()}
+            disabled={escaneando || procesando}
+          >
+            <RefreshCw size={14} /> {escaneando ? 'Buscando…' : 'Buscar fotos pesadas'}
+          </button>
+          <button
+            type="button"
+            className="button-primary !py-2 !px-4 text-sm"
+            onClick={() => void optimizar()}
+            disabled={optimizables.length === 0 || procesando || escaneando}
+          >
+            {procesando ? `Optimizando ${avance.hechas}/${avance.total}…` : `Optimizar ${optimizables.length} fotos`}
+          </button>
+        </div>
+        {fotos !== null && (
+          <p className="mt-2 text-xs font-semibold text-gray-200">
+            {optimizables.length} fotos de más de 1.5 MB · {mb(totalBytes)} MB en total
+          </p>
+        )}
+        {heicFotos.length > 0 && (
+          <p className="mt-1 text-xs text-amber-200">
+            {heicFotos.length} HEIC aparte · {mb(totalHeic)} MB. Este navegador no puede comprimir HEIC; conviértelas a JPG
+            antes de subirlas o bórralas.
+          </p>
+        )}
+        {resultado && (
+          <p className="mt-2 rounded-lg border border-verde-600/50 bg-verde-600/10 px-3 py-2 text-xs text-green-200">
+            Se procesaron {resultado.procesadas} fotos y se ahorraron {mb(resultado.ahorrado)} MB.
+            {resultado.omitidas > 0 ? ` ${resultado.omitidas} quedaron igual (no se reducían o fallaron).` : ''}
+          </p>
+        )}
+      </div>
+
+      {fotos === null && !escaneando && (
+        <div className="empty-state">Pulsa «Buscar fotos pesadas» para ver la lista. No se cambia nada.</div>
+      )}
+      {fotos !== null && fotos.length === 0 && (
+        <div className="empty-state">No hay fotos de más de 1.5 MB en el almacenamiento.</div>
+      )}
+      {fotos !== null && fotos.length > 0 && (
+        <ul className="divide-y divide-gray-700/60 rounded-xl border border-gray-700 bg-[#10151c]">
+          {fotos.map((f) => (
+            <li key={f.path} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="break-all text-xs text-gray-300">
+                {f.path}
+                {f.heic && (
+                  <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-200">
+                    HEIC · no comprimible
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 text-xs font-bold text-dorado">{mb(f.bytes)} MB</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -1138,6 +1377,199 @@ function RequestCard({
   );
 }
 
+/* ---------------- Solicitudes de reserva (leads) ---------------- */
+
+const LEAD_ESTADO: Record<LeadStatus, { label: string; badge: string }> = {
+  pending: { label: 'Pendiente', badge: 'badge-gold' },
+  contacted: { label: 'Contactado', badge: 'badge-blue' },
+  booked: { label: 'Reservado', badge: 'badge-green' },
+};
+
+/** Horas transcurridas desde `created_at` (nunca negativas). */
+function horasDesde(iso: string): number {
+  const ms = Date.now() - new Date(iso).getTime();
+  return Number.isFinite(ms) ? Math.max(0, ms / 3_600_000) : 0;
+}
+
+/** Tiempo transcurrido en formato corto: "Hace X h" o "Hace X días". */
+function tiempoTranscurrido(iso: string): string {
+  const horas = horasDesde(iso);
+  if (horas < 1) return 'Hace menos de 1 h';
+  if (horas < 24) return `Hace ${Math.floor(horas)} h`;
+  const dias = Math.floor(horas / 24);
+  return `Hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
+}
+
+/** Pendiente sin respuesta durante más de 24 horas. */
+function leadVencido(l: Lead): boolean {
+  return l.status === 'pending' && horasDesde(l.created_at) > 24;
+}
+
+/**
+ * Todas las solicitudes de reserva de la plataforma.
+ *
+ * El administrador no es dueño de los negocios, así que aquí no se filtra por
+ * `host_id`: se listan todos los leads con el nombre del negocio asociado.
+ */
+function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
+  const { rows, err, reload } = useAdminData<LeadsAdminResultado>(listarTodosLosLeads);
+  const leads = rows?.leads ?? null;
+  // Error al leer los negocios: se avisa sin ocultar las solicitudes.
+  const avisoNegocios = rows?.aviso ?? null;
+  // Pendientes vencidas (+24 h) primero; el resto conserva su orden.
+  const ordenados = leads ? [...leads].sort((a, b) => Number(leadVencido(b)) - Number(leadVencido(a))) : leads;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button className="button-ghost" onClick={reload}><RefreshCw size={14} /> Actualizar</button>
+      </div>
+      <AvisoError mensaje={err} operador />
+      <AvisoError
+        mensaje={avisoNegocios ? `No se pudieron cargar los datos del negocio: ${avisoNegocios}` : null}
+        operador
+      />
+      {leads === null && !err && <div className="empty-state">Cargando…</div>}
+      {leads?.length === 0 && (
+        <div className="empty-state">
+          <CalendarCheck size={24} className="mx-auto mb-2 opacity-50" />
+          No hay solicitudes de reserva.
+        </div>
+      )}
+      {ordenados?.map((l) => {
+        const estado = LEAD_ESTADO[l.status] ?? LEAD_ESTADO.pending;
+        const negocio = l.business?.title || l.business?.name || 'Negocio no encontrado';
+        const anfitrion = String(l.business?.host_name ?? '').trim();
+        const telefono = String(l.business?.phone ?? '').trim();
+        const vencido = leadVencido(l);
+        return (
+          <article key={l.id} className="panel !p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-extrabold text-azul">{l.tourist_name || 'Visitante'}</h2>
+                <p className="text-sm font-semibold text-tinta/80">{negocio}</p>
+                <p className="text-[11px] text-tinta/40">ID: {l.business_id}</p>
+                <p className="text-xs text-tinta/55">
+                  {new Date(l.created_at).toLocaleString('es-ES')} · {tiempoTranscurrido(l.created_at)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`badge ${estado.badge}`}>{estado.label}</span>
+                {l.status === 'pending' && (
+                  vencido
+                    ? <span className="badge badge-red">Sin respuesta +24 h</span>
+                    : <span className="badge badge-neutral">En plazo</span>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 rounded-lg border border-tinta/10 px-3 py-2 text-xs text-tinta/70">
+              <p><strong>Anfitrión:</strong> {anfitrion || '—'}</p>
+              <p>
+                <strong>Teléfono:</strong>{' '}
+                {telefono
+                  ? <a className="text-link" href={`tel:${telefono}`}>{telefono}</a>
+                  : '—'}
+              </p>
+            </div>
+            <div className="mt-2 grid gap-1 text-sm text-tinta/80 sm:grid-cols-2">
+              <p>Llegada: <strong>{l.check_in ?? '—'}</strong></p>
+              <p>Salida: <strong>{l.check_out ?? '—'}</strong></p>
+              <p>Huéspedes: <strong>{l.guests ?? '—'}</strong></p>
+              <p>Presupuesto: <strong>{l.budget ?? 'A consultar'}</strong></p>
+              <p>
+                WhatsApp:{' '}
+                <a className="text-link" href={`tel:${l.tourist_phone}`}>{l.tourist_phone}</a>
+              </p>
+              <p>
+                Email:{' '}
+                <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a>
+              </p>
+              {l.source && (
+                <p>
+                  Origen: <strong>{l.source}</strong>
+                </p>
+              )}
+            </div>
+            {l.message && <p className="mt-2 text-sm text-tinta/75">{l.message}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {l.status === 'pending' && (
+                <button
+                  className="button-ghost !text-xs !py-1 !px-2.5"
+                  onClick={wrap(() => actualizarEstadoLead(l.id, 'contacted'), onError, reload)}
+                >
+                  Marcar contactado
+                </button>
+              )}
+              {l.status !== 'booked' && (
+                <button
+                  className="button-primary !text-xs !py-1 !px-2.5"
+                  onClick={wrap(() => actualizarEstadoLead(l.id, 'booked'), onError, reload)}
+                >
+                  Marcar reservado
+                </button>
+              )}
+              <BotonChatLead leadId={l.id} />
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Reseñas pendientes ---------------- */
+
+function ReviewsTab({ onError }: { onError: (m: string | null) => void }) {
+  const { rows: reviews, err, reload } = useAdminData<Review[]>(adminListPendingReviews);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button className="button-ghost" onClick={reload}><RefreshCw size={14} /> Actualizar</button>
+      </div>
+      <AvisoError mensaje={err} operador />
+      {reviews === null && !err && <div className="empty-state">Cargando…</div>}
+      {reviews?.length === 0 && (
+        <div className="empty-state"><Star size={24} className="mx-auto mb-2 opacity-50" />No hay reseñas pendientes.</div>
+      )}
+      {reviews?.map((r) => (
+        <article key={r.id} className="panel !p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold text-azul">{r.author_name?.trim() || 'Visitante'}</p>
+            <span className="flex items-center gap-0.5 text-dorado" aria-label={`${r.rating} de 5`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <Star key={i} size={13} className={i < r.rating ? 'fill-dorado' : 'opacity-25'} />
+              ))}
+            </span>
+          </div>
+          <p className="text-xs text-tinta/55">
+            {new Date(r.created_at).toLocaleString('es-ES')}
+            {' · '}
+            <Link href={`/negocio/${r.business_id}`} className="text-link">ver ficha</Link>
+          </p>
+          <p className="mt-1.5 text-sm text-tinta/80">{r.comment}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              className="button-primary !text-xs !py-1 !px-2.5"
+              onClick={wrap(() => adminApproveReview(r.id), onError, reload)}
+            >
+              <CheckCircle2 size={14} /> Aprobar
+            </button>
+            <button
+              className="button-ghost !text-xs !py-1 !px-2.5 !text-terracota-600 !border-terracota-500"
+              onClick={wrap(async () => {
+                if (confirm('¿Rechazar y eliminar esta reseña?')) await adminDeleteReview(r.id);
+              }, onError, reload)}
+            >
+              <XCircle size={14} /> Rechazar
+            </button>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 /* ---------------- Reportes ---------------- */
 
 function ReportsTab({ onError }: { onError: (m: string | null) => void }) {
@@ -1217,6 +1649,92 @@ function MessagesTab({ onError }: { onError: (m: string | null) => void }) {
           )}
         </article>
       ))}
+    </div>
+  );
+}
+
+/* ---------------- Partners B2B ---------------- */
+
+const PARTNER_ESTADO: Record<PartnerStatus, { label: string; badge: string }> = {
+  new: { label: 'Nueva', badge: 'badge-gold' },
+  contacted: { label: 'Contactada', badge: 'badge-blue' },
+  active: { label: 'Activa', badge: 'badge-green' },
+};
+
+/** Solicitudes de agencias y tour operadores recibidas desde /operadores. */
+function PartnersTab({ onError }: { onError: (m: string | null) => void }) {
+  const { rows: partners, err, reload } = useAdminData<Partner[]>(listarPartners);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button className="button-ghost" onClick={reload}><RefreshCw size={14} /> Actualizar</button>
+      </div>
+      <AvisoError mensaje={err} operador />
+      {partners === null && !err && <div className="empty-state">Cargando…</div>}
+      {partners?.length === 0 && (
+        <div className="empty-state">
+          <Building2 size={24} className="mx-auto mb-2 opacity-50" />
+          No hay solicitudes de agencias todavía.
+        </div>
+      )}
+      {partners?.map((p) => {
+        const estado = PARTNER_ESTADO[p.status] ?? PARTNER_ESTADO.new;
+        return (
+          <article key={p.id} className="panel !p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-extrabold text-azul">{p.company_name}</h2>
+                <p className="text-xs text-tinta/55">
+                  {new Date(p.created_at).toLocaleString('es-ES')} · {p.country}
+                </p>
+              </div>
+              <span className={`badge ${estado.badge}`}>{estado.label}</span>
+            </div>
+            <div className="mt-2 grid gap-1 text-sm text-tinta/80 sm:grid-cols-2">
+              <p>Contacto: <strong>{p.contact_name}</strong></p>
+              <p>
+                Email:{' '}
+                <a className="text-link" href={`mailto:${p.email}`}>{p.email}</a>
+              </p>
+              <p>País: <strong>{p.country}</strong></p>
+              <p>
+                Sitio web:{' '}
+                {p.website ? (
+                  <a className="text-link" href={p.website} target="_blank" rel="noopener noreferrer">
+                    {p.website}
+                  </a>
+                ) : (
+                  <strong>—</strong>
+                )}
+              </p>
+              <p>Volumen anual: <strong>{p.annual_volume || '—'}</strong></p>
+            </div>
+            <p className="mt-2 whitespace-pre-line text-sm text-tinta/80">{p.message || 'Sin mensaje.'}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label className="field-label !mb-0" htmlFor={`partner-estado-${p.id}`}>Estado</label>
+              <select
+                id={`partner-estado-${p.id}`}
+                className="field-input !w-auto !py-1.5 text-sm"
+                value={p.status}
+                onChange={async (e) => {
+                  onError(null);
+                  try {
+                    await actualizarEstadoPartner(p.id, e.target.value as PartnerStatus);
+                    reload();
+                  } catch (error) {
+                    onError(error instanceof Error ? error.message : 'No se pudo cambiar el estado');
+                  }
+                }}
+              >
+                <option value="new">Nueva</option>
+                <option value="contacted">Contactada</option>
+                <option value="active">Activa</option>
+              </select>
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

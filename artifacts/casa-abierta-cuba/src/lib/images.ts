@@ -79,6 +79,31 @@ export function firstPhoto(
   return null;
 }
 
+/** Convierte la URL pública de Storage en una URL transformada (redimensionada)
+ *  de Supabase: /storage/v1/render/image/public/... ?width=&quality=&resize=contain.
+ *
+ *  Importante: `resize=contain` conserva la proporción de la foto. Sin ese
+ *  parámetro Supabase aplica `resize:fill` y, al pedir solo `width`, mantiene
+ *  la altura original: la imagen sale aplastada/estirada (400x720 desde una
+ *  foto cuadrada) y al mostrarla con cover se ve ampliada y borrosa.
+ *
+ *  Si la URL no es de Storage (o no es del tipo esperado) se devuelve tal cual,
+ *  y si la transformación falla, el componente que la usa vuelve a la URL
+ *  original con `onError`.
+ */
+export function photoTransform(url: string, width: number, quality = 70): string {
+  if (!url) return url;
+  const marca = '/storage/v1/object/public/';
+  const i = url.indexOf(marca);
+  if (i === -1) return url;
+  const sinHash = url.split('#')[0];
+  const corte = sinHash.indexOf('?');
+  const limpia = corte >= 0 ? sinHash.slice(0, corte) : sinHash;
+  const prefijo = `${limpia.slice(0, i)}/storage/v1/render/image/public/`;
+  const ruta = limpia.slice(i + marca.length);
+  return `${prefijo}${ruta}?width=${Math.round(width)}&quality=${quality}&resize=contain`;
+}
+
 /** Actúa como la fuente canónica del campo `photos` en el tipo `Business`. */
 export function resolvePhotos(business: Business): string[] {
   if (Array.isArray(business.photos) && business.photos.length) return business.photos;

@@ -76,6 +76,7 @@ export function AdminLayout({
               width={40}
               height={40}
               className="h-10 w-10 shrink-0 rounded-full object-contain"
+              loading="lazy"
               decoding="async"
             />
             <div className="min-w-0">
@@ -116,7 +117,7 @@ export function AdminLayout({
                   aria-current={active === item.key ? 'page' : undefined}
                   className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${
                     active === item.key
-                      ? 'bg-dorado text-azul-700'
+                      ? 'bg-azul text-white'
                       : 'text-gray-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >

@@ -1,27 +1,43 @@
 @import "tailwindcss";
 
 @theme {
-  /* Paleta oficial Casa Abierta Cuba */
-  --color-terracota: #C75B39;
-  --color-terracota-500: #C75B39;
-  --color-terracota-600: #B04C30;
-  --color-terracota-700: #8F3D26;
-  --color-arena: #F2D5A3;
-  --color-arena-2: #E8C88F;
-  --color-azul: #143B63;
-  --color-azul-200: #C7DCE8;
-  --color-azul-300: #93BFD1;
-  --color-azul-600: #1B5384;
-  --color-azul-700: #0F2B4C;
-  --color-turquesa: #4FB3C9;
-  --color-turquesa-500: #4FB3C9;
-  --color-dorado: #D4A574;
+  /* Paleta oficial Casa Abierta Cuba — tema claro.
+     Los colores viven solo aquí: cualquier clase bg-*, text-* o border-*
+     del sitio toma estos valores, sin duplicar hex en los componentes. */
+  --color-fondo: #FFFFFF;
+  --color-superficie: #FFFFFF;
+  --color-borde: #E2E8F0;
+  --color-texto: #475569;
+  --color-texto-suave: #64748B;
+  /* El terracota queda retirado: estos nombres históricos apuntan al azul
+     principal para que ninguna clase antigua pinte naranja o marrón. */
+  --color-terracota: #2563EB;
+  --color-terracota-500: #2563EB;
+  --color-terracota-600: #2563EB;
+  --color-terracota-700: #1D4ED8;
+  /* Antes beige: ahora superficie y borde claros del tema. */
+  --color-arena: #F8FAFC;
+  --color-arena-2: #E2E8F0;
+  --color-azul: #2563EB;
+  --color-brand-blue: #2563EB;
+  --color-azul-200: #DBEAFE;
+  --color-azul-300: #93C5FD;
+  --color-azul-600: #1D4ED8;
+  --color-azul-700: #1E40AF;
+  --color-azul-900: #1E3A8A;
+  /* Azul marino de títulos y datos clave. */
+  --color-marino: #0F2A4A;
+  --color-turquesa: #3B82F6;
+  --color-turquesa-500: #3B82F6;
+  /* Amarillo reservado a las estrellas de valoración. */
+  --color-dorado: #FACC15;
   --color-verde: #3A7D5C;
   --color-verde-500: #3A7D5C;
   --color-verde-600: #2F684A;
   --color-verde-700: #245339;
-  --color-crema: #f6ead8;
-  --color-tinta: #1c2321;
+  /* El fondo general del sitio es blanco; `crema` se mantiene como alias. */
+  --color-crema: #FFFFFF;
+  --color-tinta: #0F2A4A;
 }
 
 @layer base {
@@ -30,8 +46,8 @@
   }
   body {
     margin: 0;
-    background: var(--color-crema);
-    color: var(--color-tinta);
+    background: var(--color-fondo);
+    color: var(--color-texto);
     font-family: 'Poppins', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
@@ -58,7 +74,7 @@
   letter-spacing: 0.18em;
   font-size: 0.72rem;
   font-weight: 800;
-  color: var(--color-terracota-600);
+  color: var(--color-texto-suave);
   margin-bottom: 0.6rem;
 }
 
@@ -66,22 +82,22 @@
 .editorial-page h1 {
   font-size: clamp(2rem, 5vw, 3.2rem);
   margin: 0.4rem 0 1rem;
-  color: var(--color-azul);
+  color: var(--color-marino);
   font-weight: 850;
 }
 .editorial-page h1 em {
   font-style: italic;
-  color: var(--color-terracota-600);
+  color: var(--color-azul);
 }
 .editorial-page h2 {
   font-size: clamp(1.25rem, 3vw, 1.7rem);
   margin: 0 0 0.6rem;
-  color: var(--color-azul-700);
+  color: var(--color-marino);
   font-weight: 750;
 }
 .editorial-lead {
   font-size: clamp(1.05rem, 2.4vw, 1.3rem);
-  color: var(--color-verde-700);
+  color: var(--color-texto-suave);
   max-width: 46rem;
   margin: 0 0 2rem;
 }
@@ -95,28 +111,29 @@
 .legal-sections p,
 .editorial-pillars p,
 .editorial-cta p {
-  color: #3d4a45;
+  color: var(--color-texto-suave);
 }
 .editorial-story section p {
   margin: 0 0 1rem;
 }
 .creator-card {
-  background: linear-gradient(160deg, var(--color-azul) 0%, var(--color-azul-700) 100%);
-  color: #f1ede4;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  border: 1px solid var(--color-borde);
   border-radius: 1.25rem;
   padding: 1.75rem;
   align-self: start;
-  box-shadow: 0 18px 40px rgba(27, 94, 122, 0.25);
+  box-shadow: 0 10px 28px rgba(20, 56, 106, 0.08);
 }
 .creator-card .section-kicker {
-  color: var(--color-dorado);
+  color: var(--color-azul);
 }
 .creator-card h2 {
-  color: #ffffff;
+  color: var(--color-marino);
   font-size: 1.35rem;
 }
 .creator-card p {
-  color: #d6e2ec;
+  color: var(--color-texto-suave);
 }
 .creator-seal {
   display: inline-grid;
@@ -124,8 +141,8 @@
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: var(--color-dorado);
-  color: var(--color-azul-700);
+  background: var(--color-azul);
+  color: #ffffff;
   font-weight: 900;
   margin-bottom: 0.9rem;
 }
@@ -136,13 +153,13 @@
   margin: 2.5rem 0;
 }
 .editorial-pillars section {
-  background: #ffffff;
-  border: 1px solid var(--color-arena-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 1.1rem;
   padding: 1.4rem;
 }
 .editorial-pillars svg {
-  color: var(--color-terracota-600);
+  color: var(--color-azul);
   margin-bottom: 0.6rem;
 }
 .editorial-cta {
@@ -182,8 +199,9 @@
 }
 .legal-note {
   font-size: 0.88rem;
-  color: #6b7671;
-  background: var(--color-arena);
+  color: var(--color-texto-suave);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 0.9rem;
   padding: 1rem;
   margin-top: 2rem;
@@ -193,11 +211,12 @@
 .button-primary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  background: var(--color-terracota-600);
-  color: #fff;
+  background: var(--color-azul);
+  color: #ffffff;
   font-weight: 700;
-  border-radius: 999px;
+  border-radius: 0.85rem;
   padding: 0.8rem 1.5rem;
   text-decoration: none;
   border: 0;
@@ -205,8 +224,14 @@
   transition: background 0.15s ease, transform 0.15s ease;
 }
 .button-primary:hover {
-  background: var(--color-terracota-700);
+  background: var(--color-azul-600);
   transform: translateY(-1px);
+}
+@media (max-width: 640px) {
+  .button-primary,
+  .button-secondary {
+    width: 100%;
+  }
 }
 .button-primary:disabled {
   opacity: 0.55;
@@ -216,11 +241,12 @@
 .button-secondary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   background: var(--color-azul);
-  color: #fff;
+  color: #ffffff;
   font-weight: 700;
-  border-radius: 999px;
+  border-radius: 0.85rem;
   padding: 0.8rem 1.5rem;
   text-decoration: none;
   border: 0;
@@ -251,7 +277,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--color-terracota-600);
+  color: var(--color-azul);
   font-weight: 700;
   text-decoration: none;
 }
@@ -271,7 +297,7 @@
 }
 .field-input {
   width: 100%;
-  border: 1.5px solid var(--color-arena-2);
+  border: 1.5px solid var(--color-borde);
   background: #fff;
   color: var(--color-tinta);
   border-radius: 0.7rem;
@@ -284,13 +310,13 @@
 }
 .field-hint {
   font-size: 0.8rem;
-  color: #6b7671;
+  color: var(--color-texto-suave);
   margin-top: 0.3rem;
 }
 .form-error {
-  background: #fbeae7;
-  border: 1px solid var(--color-terracota-500);
-  color: var(--color-terracota-700);
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
   border-radius: 0.7rem;
   padding: 0.7rem 0.9rem;
   font-size: 0.9rem;
@@ -308,23 +334,22 @@
 
 /* ---------- Tarjetas de negocio ---------- */
 .business-card {
-  background: #fff;
-  border: 1px solid var(--color-arena-2);
-  border-radius: 1.15rem;
+  background: #FFFFFF;
+  border: 1px solid var(--color-borde);
+  border-radius: 1rem;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 1px 2px rgba(15, 42, 74, 0.04);
   transition: box-shadow 0.18s ease, transform 0.18s ease;
 }
 .business-card:hover {
-  box-shadow: 0 14px 34px rgba(27, 94, 122, 0.12);
+  box-shadow: 0 12px 30px rgba(15, 42, 74, 0.08);
   transform: translateY(-2px);
 }.business-visual {
   height: 150px;
-  /* Overlay oscuro para que el texto blanco se lea sobre la foto */
-  background: linear-gradient(135deg, rgba(0,0,0,0.6), rgba(0,0,0,0.4)) ,
-    linear-gradient(135deg, var(--color-turquesa), var(--color-arena)) ;
-  background-blend-mode: multiply, normal;
+  /* Fondo azul suave para los negocios que aún no tienen foto. */
+  background: linear-gradient(135deg, var(--color-azul-200), var(--color-arena));
   display: grid;
   place-items: center;
   color: var(--color-azul);
@@ -346,16 +371,16 @@
   padding: 0.22rem 0.65rem;
   letter-spacing: 0.02em;
 }
-.badge-neutral { background: var(--color-arena); color: #6b5a36; }
+.badge-neutral { background: var(--color-superficie); color: var(--color-texto-suave); }
 .badge-blue { background: var(--color-azul-200); color: var(--color-azul-700); }
 .badge-green { background: #e2f3ec; color: var(--color-verde-700); }
-.badge-red { background: #fbeae7; color: var(--color-terracota-700); }
-.badge-gold { background: #f7ecd6; color: #8a6a24; }
+.badge-red { background: #FEF2F2; color: #B91C1C; }
+.badge-gold { background: #FEF9C3; color: #854D0E; }
 
 /* ---------- Paneles ---------- */
 .panel {
-  background: #fff;
-  border: 1px solid var(--color-arena-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
   border-radius: 1.15rem;
   padding: 1.5rem;
 }
@@ -365,7 +390,7 @@
   border-radius: 1rem;
   padding: 2rem 1.25rem;
   text-align: center;
-  color: #6b7671;
+  color: var(--color-texto-suave);
   grid-column: 1 / -1;
 }
 
@@ -393,7 +418,7 @@
 /* La foto de Varadero cubre toda la pantalla y se funde por arriba con el
    azul marino de la cabecera y por abajo con el crema de la página. */
 .home-wallpaper {
-  background-color: var(--color-azul-700);
+  background-color: #ffffff;
 }
 .home-wallpaper__photo {
   position: absolute;
@@ -403,45 +428,58 @@
   object-fit: cover;
   object-position: 50% 46%;
 }
-/* Azul marino de la cabecera disuelto en el cielo de la foto. */
+/* La cabecera es blanca: la foto se funde con blanco por arriba para que
+   no quede ninguna franja azul oscura. */
 .home-wallpaper__blend-top {
   background: linear-gradient(
     180deg,
-    #143b63 0%,
-    rgba(20, 59, 99, 0.96) 7%,
-    rgba(20, 59, 99, 0.66) 18%,
-    rgba(20, 59, 99, 0.26) 32%,
-    rgba(20, 59, 99, 0) 46%
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.86) 3%,
+    rgba(255, 255, 255, 0.45) 7%,
+    rgba(255, 255, 255, 0.12) 11%,
+    rgba(255, 255, 255, 0) 16%
   );
 }
-/* Velo suave: da aire al texto blanco sin apagar la foto. */
+/* Velo claro y suave: aclara la foto (nunca la oscurece) y, sobre todo,
+   deja una capa blanca semitransparente detrás del bloque de texto para
+   que el titular y los párrafos se lean siempre. */
 .home-wallpaper__scrim {
-  background: linear-gradient(
-    180deg,
-    rgba(15, 43, 76, 0) 20%,
-    rgba(15, 43, 76, 0.26) 40%,
-    rgba(15, 43, 76, 0.48) 68%,
-    rgba(15, 43, 76, 0.58) 100%
-  );
+  background:
+    radial-gradient(
+      120% 72% at 18% 36%,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0.74) 42%,
+      rgba(255, 255, 255, 0.34) 68%,
+      rgba(255, 255, 255, 0) 84%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0.56) 22%,
+      rgba(255, 255, 255, 0.46) 55%,
+      rgba(255, 255, 255, 0.26) 78%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
 }
-/* Arena de la foto fundida con el crema de la página (sin corte). */
+/* La arena de la foto se funde con el blanco de la página (sin corte). */
 .home-wallpaper__blend-bottom {
   background: linear-gradient(
     0deg,
-    var(--color-crema) 0%,
-    rgba(246, 234, 216, 0.94) 16%,
-    rgba(246, 234, 216, 0.62) 48%,
-    rgba(246, 234, 216, 0.1) 60%,
-    rgba(246, 234, 216, 0) 100%
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.94) 16%,
+    rgba(255, 255, 255, 0.62) 48%,
+    rgba(255, 255, 255, 0.1) 60%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
-/* Texto flotante: sombra tenue para que se lea sobre el agua y el cielo. */
+/* Texto flotante: halo claro y tenue para que el azul oscuro se lea sobre
+   el cielo y el agua claros. */
 .wallpaper-ink {
-  text-shadow: 0 1px 2px rgba(10, 26, 46, 0.35), 0 6px 26px rgba(10, 26, 46, 0.45);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55), 0 4px 18px rgba(255, 255, 255, 0.4);
 }
-/* Con contraste alto, se oscurece algo la foto para reforzar el texto. */
+/* Con contraste alto, se aclara la foto para reforzar el texto azul. */
 @media (prefers-contrast: more) {
   .home-wallpaper__photo {
-    filter: brightness(0.88);
+    filter: brightness(1.06);
   }
 }
