@@ -69,6 +69,15 @@ const FORMULARIO_INICIAL: Formulario = {
   mensaje: '',
 };
 
+/** Ocupación de una habitación de la solicitud. */
+interface Habitacion {
+  adultos: number;
+  ninos: number;
+}
+
+const MAX_HABITACIONES = 10;
+const HABITACION_INICIAL: Habitacion = { adultos: 2, ninos: 0 };
+
 export default function Reservar() {
   return <FormularioReserva />;
 }
@@ -89,11 +98,40 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   const [form, setForm] = useState<Formulario>(FORMULARIO_INICIAL);
+  const [habitaciones, setHabitaciones] = useState<Habitacion[]>([{ ...HABITACION_INICIAL }]);
+  const [pais, setPais] = useState('');
   const [trampa, setTrampa] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
   const abiertoEn = useRef(Date.now());
+
+  /* Ocupación: las habitaciones mandan. El total sigue alimentando
+   * `form.personas`, que es la columna `guests` de la solicitud. */
+  const totalAdultos = habitaciones.reduce((suma, h) => suma + h.adultos, 0);
+  const totalNinos = habitaciones.reduce((suma, h) => suma + h.ninos, 0);
+  const totalHuespedes = totalAdultos + totalNinos;
+
+  useEffect(() => {
+    const texto = String(totalHuespedes);
+    setForm((prev) => (prev.personas === texto ? prev : { ...prev, personas: texto }));
+  }, [totalHuespedes]);
+
+  function cambiarNumeroHabitaciones(total: number) {
+    const cuantas = Math.min(Math.max(total, 1), MAX_HABITACIONES);
+    setHabitaciones((prev) => {
+      if (cuantas === prev.length) return prev;
+      if (cuantas < prev.length) return prev.slice(0, cuantas);
+      return [
+        ...prev,
+        ...Array.from({ length: cuantas - prev.length }, () => ({ ...HABITACION_INICIAL })),
+      ];
+    });
+  }
+
+  function cambiarOcupacion(indice: number, campo: 'adultos' | 'ninos', valor: number) {
+    setHabitaciones((prev) => prev.map((h, i) => (i === indice ? { ...h, [campo]: valor } : h)));
+  }
 
   // Origen de la campaña: se fija al abrir la página y no cambia al escribir.
   const [source] = useState(() => origenReservaLink());
@@ -159,6 +197,8 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
       return setError(String(t('reserva.err_order')));
     }
 
+    if (pais.trim().length < 2) return setError(String(t('reserva.err_country')));
+
     const personas = Number.parseInt(form.personas, 10);
     if (!Number.isFinite(personas) || personas < 1 || personas > 20) {
       return setError(String(t('reserva.err_guests')));
@@ -168,6 +208,19 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
     if (errorEnlaces) return setError(errorEnlaces);
 
     if (!puedeEnviar('solicitudes')) return setError(MENSAJE_LIMITE);
+
+    /* Desglose de habitaciones y país: van dentro de `message`, que es el
+     * único campo libre de la tabla `leads`. */
+    const desglose = habitaciones
+      .map((h, i) => `Hab. ${i + 1}: ${h.adultos} adulto(s), ${h.ninos} niño(s)`)
+      .join(' | ');
+    const mensajeCompleto = [
+      `Habitaciones: ${habitaciones.length} (${desglose})`,
+      `País: ${pais.trim()}`,
+      form.mensaje.trim(),
+    ]
+      .filter((linea) => linea.length > 0)
+      .join('\n');
 
     setEnviando(true);
     setError(null);
@@ -182,7 +235,7 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
         checkOut: form.salida,
         guests: personas,
         budget: '',
-        message: form.mensaje,
+        message: mensajeCompleto,
         source,
       });
       registrarEnvio('solicitudes');
@@ -219,6 +272,18 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
 
   const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
   const precio = formatPrice(business) ?? String(t('reserva.no_price'));
+  /* Precio estimado: noches x precio por noche x habitaciones. */
+  const precioNoche =
+    typeof business.price_amount === 'number' && business.price_amount > 0 ? business.price_amount : null;
+  const moneda = business.price_currency || 'USD';
+  const noches = (() => {
+    if (!form.entrada || !form.salida) return 0;
+    const entrada = new Date(form.entrada).getTime();
+    const salida = new Date(form.salida).getTime();
+    return salida > entrada ? Math.round((salida - entrada) / 86_400_000) : 0;
+  })();
+  const totalEstimado =
+    precioNoche !== null && noches > 0 ? precioNoche * noches * habitaciones.length : null;
   const lugar = [business.municipality, business.province].filter(Boolean).join(', ');
   const rutaSeo = `/reservar/${business.id}`;
   const mensajeWhatsapp = String(t('reserva.whatsapp_message', { house: business.name }));
@@ -303,6 +368,22 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
           {utm && <input type="hidden" name="utm_source" value={utm} readOnly />}
           <p className="sm:col-span-2 text-sm text-tinta/65">{t('reserva.intro')}</p>
 
+          {/* Pasos: Solicitud > Confirmación > Coordinación. */}
+          <ol className="sm:col-span-2 mt-1 grid grid-cols-3 gap-2 text-center">
+            {[
+              String(t('reserva.step_request')),
+              String(t('reserva.step_confirm')),
+              String(t('reserva.step_coord')),
+            ].map((paso, i) => (
+              <li key={paso} className="rounded-xl border border-borde bg-superficie/60 px-2 py-3">
+                <span className="mx-auto grid h-7 w-7 place-items-center rounded-full bg-azul text-xs font-extrabold text-white">
+                  {i + 1}
+                </span>
+                <span className="mt-1.5 block text-xs font-bold text-tinta">{paso}</span>
+              </li>
+            ))}
+          </ol>
+
           <label className="sm:col-span-2">
             <span className="field-label">{t('reserva.name')}</span>
             <input className="field-input" type="text" required maxLength={120} autoComplete="name" {...campo('nombre')} />
@@ -337,10 +418,112 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
             <input className="field-input" type="date" required min={form.entrada || hoyIso()} {...campo('salida')} />
           </label>
 
+          {/* Habitaciones: cantidad y ocupación de cada una. */}
+          <div className="sm:col-span-2">
+            <label className="block">
+              <span className="field-label">{t('reserva.rooms')}</span>
+              <select
+                className="field-input"
+                value={habitaciones.length}
+                onChange={(e) => cambiarNumeroHabitaciones(Number.parseInt(e.target.value, 10))}
+              >
+                {Array.from({ length: MAX_HABITACIONES }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {habitaciones.map((h, i) => (
+                <div key={i} className="rounded-xl border border-borde bg-white p-3">
+                  <p className="text-sm font-bold text-tinta">{t('reserva.room', { n: i + 1 })}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <label>
+                      <span className="field-label">{t('reserva.adults')}</span>
+                      <select
+                        className="field-input"
+                        value={h.adultos}
+                        onChange={(e) => cambiarOcupacion(i, 'adultos', Number.parseInt(e.target.value, 10))}
+                      >
+                        {Array.from({ length: 10 }, (_, k) => k + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span className="field-label">{t('reserva.children')}</span>
+                      <select
+                        className="field-input"
+                        value={h.ninos}
+                        onChange={(e) => cambiarOcupacion(i, 'ninos', Number.parseInt(e.target.value, 10))}
+                      >
+                        {Array.from({ length: 11 }, (_, k) => k).map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <label>
-            <span className="field-label">{t('reserva.guests')}</span>
-            <input className="field-input" type="number" inputMode="numeric" required min={1} max={20} {...campo('personas')} />
+            <span className="field-label">{t('reserva.country')}</span>
+            <input
+              className="field-input"
+              type="text"
+              required
+              maxLength={60}
+              autoComplete="country-name"
+              value={pais}
+              onChange={(e) => setPais(e.target.value)}
+            />
           </label>
+
+          <label>
+            <span className="field-label">{t('reserva.guests_total')}</span>
+            <input className="field-input" type="number" inputMode="numeric" readOnly value={totalHuespedes} />
+          </label>
+
+          {/* Resumen de ocupación y precio estimado. */}
+          <div className="sm:col-span-2 rounded-2xl border border-borde bg-superficie/70 p-4">
+            <p className="text-sm font-extrabold text-tinta">{t('reserva.summary_title')}</p>
+            <p className="mt-1 text-sm font-semibold text-tinta/75">
+              {noches > 0
+                ? String(
+                    t('reserva.summary_occupancy', {
+                      nights: noches,
+                      rooms: habitaciones.length,
+                      adults: totalAdultos,
+                      children: totalNinos,
+                    }),
+                  )
+                : String(t('reserva.summary_empty'))}
+            </p>
+            <p className="mt-2 text-lg font-extrabold text-azul">
+              {totalEstimado !== null
+                ? `${String(t('reserva.estimated_price'))}: ${totalEstimado.toLocaleString()} ${moneda}`
+                : String(t('reserva.price_confirm'))}
+            </p>
+            {totalEstimado !== null && (
+              <p className="mt-1 text-xs text-tinta/55">
+                {String(
+                  t('reserva.estimated_note', {
+                    price: precioNoche,
+                    nights: noches,
+                    rooms: habitaciones.length,
+                  }),
+                )}
+              </p>
+            )}
+          </div>
 
           <label className="sm:col-span-2">
             <span className="field-label">{t('reserva.message')}</span>
@@ -358,6 +541,10 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
               {error}
             </p>
           )}
+
+          <div className="sm:col-span-2 rounded-2xl border-2 border-verde-700/40 bg-verde/10 px-4 py-4 text-center">
+            <p className="text-base font-extrabold text-verde-700">{t('reserva.nothing_to_pay')}</p>
+          </div>
 
           <div className="sm:col-span-2">
             <button type="submit" className="button-primary w-full" disabled={enviando}>
