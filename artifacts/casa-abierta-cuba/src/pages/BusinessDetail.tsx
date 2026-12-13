@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useParams } from 'wouter';
+import { Link, useLocation, useParams } from 'wouter';
 import {
   ArrowLeft,
   Bath,
@@ -585,6 +585,21 @@ export default function BusinessDetail() {
           )}
         </div>
       </div>
+
+      {/* Precio y solicitud de reserva: fondo blanco y letras en negrita. */}
+      <section className="mt-5 rounded-2xl border border-arena-2 bg-white p-5">
+        <p className="text-2xl font-extrabold text-azul">{precio}</p>
+        <p className="text-sm font-semibold text-tinta/60">{unidad}</p>
+        <Link
+          href={`/reservar/${business.id}`}
+          className="mt-3 block w-full rounded-full bg-azul px-6 py-4 text-center text-base font-extrabold text-white"
+        >
+          Solicitar reserva
+        </Link>
+        <p className="mt-2 text-xs font-semibold text-tinta/55">
+          No pagarás nada al enviar esta solicitud.
+        </p>
+      </section>
 
       <hr className="my-6 border-arena-2" />
 
