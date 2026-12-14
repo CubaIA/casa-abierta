@@ -47,6 +47,11 @@ interface BusinessRow {
   images?: unknown;
   photos?: unknown;
   status?: unknown;
+  /** Tipo de servicio: la BD usa `category`; el modelo usa `service_type`. */
+  service_type?: unknown;
+  tourism_category?: unknown;
+  category?: unknown;
+  subcategory?: unknown;
 }
 
 /** Escapa todo el texto que va al HTML (contenido y atributos). */
@@ -146,9 +151,42 @@ interface Tarjeta {
   description: string;
   image: string;
   imageAlt: string;
+  /** `og:url` y `rel="canonical"`: la misma URL que se comparte. */
   url: string;
   /** A dónde va una persona que abra esta URL. */
   destino: string;
+}
+
+/** Tipo de servicio real de la fila, en palabras simples. */
+function tipoDeServicio(fila: BusinessRow): 'alojamiento' | 'gastronomia' | 'guia' | 'taxi' | 'servicio' {
+  const texto = [fila.service_type, fila.tourism_category, fila.category, fila.subcategory]
+    .map((valor) => (typeof valor === 'string' ? valor : ''))
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (/aloja|casa particular|hostal|villa|apartament|campismo|hotel/.test(texto)) return 'alojamiento';
+  if (/gastronom|restaurant|paladar|cafeteria|bar\b|comida/.test(texto)) return 'gastronomia';
+  if (/guia|guide|formatur|excursion/.test(texto)) return 'guia';
+  if (/taxi|transport|traslado|chofer/.test(texto)) return 'taxi';
+  return 'servicio';
+}
+
+/** Frase que abre la descripción según el tipo de servicio. */
+function etiquetaDelTipo(tipo: ReturnType<typeof tipoDeServicio>, lugar: string): string {
+  switch (tipo) {
+    case 'alojamiento':
+      return `Alojamiento en ${lugar}`;
+    case 'gastronomia':
+      return `Restaurante / paladar en ${lugar}`;
+    case 'guia':
+      return `Guía en ${lugar}`;
+    case 'taxi':
+      return `Taxi en ${lugar}`;
+    default:
+      return `Servicio en ${lugar}`;
+  }
 }
 
 /** Etiquetas genéricas de la portada (negocio inexistente o fallo de lectura). */
@@ -163,32 +201,37 @@ function tarjetaPortada(): Tarjeta {
   };
 }
 
-function tarjetaDelNegocio(fila: BusinessRow, slug: boolean): Tarjeta {
-  const id = texto(fila.id);
-  const nombre = texto(fila.title) || texto(fila.name) || 'Alojamiento';
+function tarjetaDelNegocio(fila: BusinessRow, slug: boolean, valor: string): Tarjeta {
+  const id = texto(fila.id) || valor;
+  const nombre = texto(fila.title) || texto(fila.name) || 'Casa Abierta Cuba';
   const municipio = texto(fila.municipality);
   const provincia = texto(fila.province);
   const lugar = [municipio, provincia].filter(Boolean).join(', ') || 'Cuba';
+
+  const tipo = tipoDeServicio(fila);
 
   const precio = typeof fila.price_amount === 'number' ? fila.price_amount : Number(fila.price_amount);
   const monedaCruda = texto(fila.price_currency).toUpperCase();
   const moneda = /^[A-Z]{3}$/.test(monedaCruda) ? monedaCruda : 'USD';
 
   const description =
-    Number.isFinite(precio) && precio > 0
+    tipo === 'alojamiento' && Number.isFinite(precio) && precio > 0
       ? `Desde ${formatearPrecio(precio)} ${moneda} por habitación / noche. Solicita tu reserva en ${SITE_NAME}.`
-      : `Alojamiento en ${lugar}. Solicita tu reserva en ${SITE_NAME}.`;
+      : `${etiquetaDelTipo(tipo, lugar)}. Solicita tu reserva en ${SITE_NAME}.`;
 
-  const canonica = `${SITE_URL}/negocio/${encodeURIComponent(id)}`;
+  // La URL canónica es la que se comparte, no `/reservar/...` ni la portada.
+  const compartida = slug
+    ? `${SITE_URL}/r/${encodeURIComponent(valor)}`
+    : `${SITE_URL}/negocio/${encodeURIComponent(id)}`;
 
   return {
     title: `${nombre} | ${lugar} | ${SITE_NAME}`,
     description,
     image: primeraFoto(fila) ?? DEFAULT_IMAGE,
     imageAlt: nombre,
-    url: canonica,
+    url: compartida,
     // El enlace corto `/r/:slug` lleva al formulario de reserva de esa casa.
-    destino: slug ? `${SITE_URL}/reservar/${encodeURIComponent(id)}` : canonica,
+    destino: slug ? `${SITE_URL}/reservar/${encodeURIComponent(id)}` : compartida,
   };
 }
 
@@ -217,11 +260,11 @@ function html(tarjeta: Tarjeta): string {
 <meta name="twitter:description" content="${esc(tarjeta.description)}">
 <meta name="twitter:image" content="${esc(tarjeta.image)}">
 <meta name="twitter:image:alt" content="${esc(tarjeta.imageAlt)}">
-<meta http-equiv="refresh" content="0; url=${destino}">
 <script>location.replace(${destinoJs});</script>
 </head>
 <body>
-<p><a href="${destino}">${esc(SITE_NAME)}</a></p>
+<noscript><p><a href="${destino}">Continuar en ${esc(SITE_NAME)}</a></p></noscript>
+<p><a href="${destino}">Continuar en ${esc(SITE_NAME)}</a></p>
 </body>
 </html>
 `;
@@ -239,10 +282,10 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
   try {
     if (slug) {
       const fila = await buscarNegocio('slug', slug);
-      if (fila) tarjeta = tarjetaDelNegocio(fila, true);
+      if (fila) tarjeta = tarjetaDelNegocio(fila, true, slug);
     } else if (id) {
       const fila = await buscarNegocio('id', id);
-      if (fila) tarjeta = tarjetaDelNegocio(fila, false);
+      if (fila) tarjeta = tarjetaDelNegocio(fila, false, id);
     }
   } catch (error) {
     console.warn('[share] No se pudo leer el negocio; se usan las etiquetas de portada:', error);
