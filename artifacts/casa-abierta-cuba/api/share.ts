@@ -259,6 +259,11 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
+  const cache = 's-maxage=3600, stale-while-revalidate=86400';
+  res.setHeader('Cache-Control', cache);
+  // Vercel sustituye Cache-Control en funciones: estas dos cabeceras son las
+  // que activan de verdad la caché del CDN.
+  res.setHeader('CDN-Cache-Control', cache);
+  res.setHeader('Vercel-CDN-Cache-Control', cache);
   res.end(html(tarjeta));
 }
