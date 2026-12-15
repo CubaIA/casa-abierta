@@ -100,7 +100,9 @@ function resolverColumnasAnfitrion(): Promise<string[]> {
  * catálogo se quedaría vacío. */
 let columnasServicios: Promise<string[]> | null = null;
 
-const COLS_SERVICIOS = ['beds_count', 'has_ac', 'has_private_bath', 'has_pool', 'contacts_generated'];
+// `price_unit` se prueba igual que las demás: si la columna no existe en una
+// instalación vieja se omite sin romper el listado ni la ficha.
+const COLS_SERVICIOS = ['beds_count', 'has_ac', 'has_private_bath', 'has_pool', 'contacts_generated', 'price_unit'];
 
 function resolverColumnasServicios(): Promise<string[]> {
   if (!supabase) return Promise.resolve([]);

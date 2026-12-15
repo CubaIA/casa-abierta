@@ -271,7 +271,10 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
   }
 
   const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
-  const precio = formatPrice(business) ?? String(t('reserva.no_price'));
+  const precioVisible = formatPrice(business);
+  const precio = precioVisible ?? String(t('reserva.no_price'));
+  // Casa completa: el precio es por toda la casa, no por habitación.
+  const esCasaCompleta = business.price_unit === 'casa_completa';
   /* Precio estimado: noches x precio por noche x habitaciones. */
   const precioNoche =
     typeof business.price_amount === 'number' && business.price_amount > 0 ? business.price_amount : null;
@@ -282,8 +285,11 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
     const salida = new Date(form.salida).getTime();
     return salida > entrada ? Math.round((salida - entrada) / 86_400_000) : 0;
   })();
+  /* Casa completa: noches x precio, sin multiplicar por las habitaciones. */
   const totalEstimado =
-    precioNoche !== null && noches > 0 ? precioNoche * noches * habitaciones.length : null;
+    precioNoche !== null && noches > 0
+      ? precioNoche * noches * (esCasaCompleta ? 1 : habitaciones.length)
+      : null;
   const lugar = [business.municipality, business.province].filter(Boolean).join(', ');
   const rutaSeo = `/reservar/${business.id}`;
   const mensajeWhatsapp = String(t('reserva.whatsapp_message', { house: business.name }));
@@ -335,8 +341,18 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
             {lugar || '—'}
           </p>
           <p className="mt-2 text-base font-bold text-tinta">
-            <span className="text-azul">{precio}</span>
-            {formatPrice(business) && <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.per_night')}</span>}
+            {esCasaCompleta && precioVisible ? (
+              <>
+                {t('reserva.whole_house')}{' '}
+                <span className="text-azul">{precio}</span>{' '}
+                <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.whole_house_night')}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-azul">{precio}</span>
+                {precioVisible && <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.per_night')}</span>}
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -515,7 +531,7 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
             {totalEstimado !== null && (
               <p className="mt-1 text-xs text-tinta/55">
                 {String(
-                  t('reserva.estimated_note', {
+                  t(esCasaCompleta ? 'reserva.estimated_note_whole_house' : 'reserva.estimated_note', {
                     price: precioNoche,
                     nights: noches,
                     rooms: habitaciones.length,

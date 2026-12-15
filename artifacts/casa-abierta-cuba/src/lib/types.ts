@@ -40,6 +40,8 @@ export interface Business {
   city_id?: string | null;
   price_currency?: string | null;
   price_amount?: number | null;
+  /** Unidad del precio: 'noche', 'persona', 'total', 'hora' o 'casa_completa'. */
+  price_unit?: string | null;
   images?: unknown;
   amenities?: unknown;
   tags?: unknown;

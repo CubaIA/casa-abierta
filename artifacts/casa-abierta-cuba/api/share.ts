@@ -44,6 +44,7 @@ interface BusinessRow {
   province?: unknown;
   price_amount?: unknown;
   price_currency?: unknown;
+  price_unit?: unknown;
   images?: unknown;
   photos?: unknown;
   status?: unknown;
@@ -214,10 +215,14 @@ function tarjetaDelNegocio(fila: BusinessRow, slug: boolean, valor: string): Tar
   const monedaCruda = texto(fila.price_currency).toUpperCase();
   const moneda = /^[A-Z]{3}$/.test(monedaCruda) ? monedaCruda : 'USD';
 
+  const esCasaCompleta = texto(fila.price_unit) === 'casa_completa';
+  const tienePrecio = Number.isFinite(precio) && precio > 0;
   const description =
-    tipo === 'alojamiento' && Number.isFinite(precio) && precio > 0
-      ? `Desde ${formatearPrecio(precio)} ${moneda} por habitación / noche. Solicita tu reserva en ${SITE_NAME}.`
-      : `${etiquetaDelTipo(tipo, lugar)}. Solicita tu reserva en ${SITE_NAME}.`;
+    esCasaCompleta && tienePrecio
+      ? `Casa completa: ${formatearPrecio(precio)} ${moneda} por noche. Solicita tu reserva en ${SITE_NAME}.`
+      : tipo === 'alojamiento' && tienePrecio
+        ? `Desde ${formatearPrecio(precio)} ${moneda} por habitación / noche. Solicita tu reserva en ${SITE_NAME}.`
+        : `${etiquetaDelTipo(tipo, lugar)}. Solicita tu reserva en ${SITE_NAME}.`;
 
   // La URL canónica es la que se comparte, no `/reservar/...` ni la portada.
   const compartida = slug

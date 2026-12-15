@@ -282,6 +282,8 @@ export default function BusinessDetail() {
   const precioNumero = formatPrice(business);
   const precio = precioNumero ?? String(t('ficha.price_on_request'));
   const esAlojamiento = business.service_type === 'alojamiento';
+  // Casa completa: el precio es por toda la casa, no por habitación.
+  const esCasaCompleta = business.price_unit === 'casa_completa';
   const unidad = business.service_type === 'alojamiento' ? 'por noche' : 'precio orientativo';
   const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
   const fotosValidas = resolvePhotos(business);
@@ -628,10 +630,17 @@ export default function BusinessDetail() {
       <div className="mt-4 rounded-xl border border-[#EEF2F7] bg-white p-4 shadow-sm sm:p-5">
         <p className="text-lg font-bold text-tinta">
           {precioNumero ? (
-            <>
-              {t('ficha.price_from')} <span className="text-marino">{precioNumero}</span>{' '}
-              {esAlojamiento ? t('ficha.per_room_night') : ''}
-            </>
+            esCasaCompleta ? (
+              <>
+                {t('ficha.whole_house')} <span className="text-marino">{precioNumero}</span>{' '}
+                {t('ficha.whole_house_night')}
+              </>
+            ) : (
+              <>
+                {t('ficha.price_from')} <span className="text-marino">{precioNumero}</span>{' '}
+                {esAlojamiento ? t('ficha.per_room_night') : ''}
+              </>
+            )
           ) : (
             precio
           )}

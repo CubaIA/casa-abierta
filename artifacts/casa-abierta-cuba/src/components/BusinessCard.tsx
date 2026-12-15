@@ -52,6 +52,8 @@ export function BusinessCard({
   const photoSrc = photo ? (transformFallida ? photo : photoTransform(photo, 640, 70)) : null;
   const price = formatPrice(business);
   const unit = priceUnit(business);
+  // Casa completa: el precio es por toda la casa, no por habitación.
+  const esCasaCompleta = business.price_unit === 'casa_completa';
   const rating = typeof business.rating === 'number' ? business.rating : null;
   // Reseñas aprobadas que ya cuenta el catálogo (una sola consulta para toda
   // la lista). Con 0 no se muestra nada.
@@ -187,10 +189,17 @@ export function BusinessCard({
 
         <p className="mt-2 truncate text-[13px] font-bold text-[#334155]">
           {price ? (
-            <>
-              {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
-              {unit ? t('card.per_room_night') : ''}
-            </>
+            esCasaCompleta ? (
+              <>
+                {t('card.whole_house')} <span className="font-bold text-marino">{price}</span>{' '}
+                {t('card.whole_house_night')}
+              </>
+            ) : (
+              <>
+                {t('card.from')} <span className="font-bold text-marino">{price}</span>{' '}
+                {unit ? t('card.per_room_night') : ''}
+              </>
+            )
           ) : (
             <span className="font-bold text-marino">{String(t('ficha.price_on_request'))}</span>
           )}
