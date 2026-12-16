@@ -537,6 +537,32 @@ export async function getBusiness(id: string): Promise<Business | null> {
 }
 
 /**
+ * Dueño de un negocio (`businesses.owner_id`) para la ficha.
+ *
+ * `owner_id` solo se concede a usuarios autenticados, así que se llama con
+ * sesión iniciada (para saber si quien mira la ficha es su dueño). Nunca
+ * lanza: si la columna no está disponible devuelve null.
+ */
+export async function getBusinessOwnerId(id: string): Promise<string | null> {
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('businesses')
+        .select('owner_id')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) return null;
+      const owner = (data as { owner_id?: string | null } | null)?.owner_id;
+      return owner ?? null;
+    } catch {
+      return null;
+    }
+  }
+  const b = loadStore().businesses.find((x) => x.id === id);
+  return b?.owner_id ?? null;
+}
+
+/**
  * Id de un negocio a partir de su slug, para los enlaces cortos `/r/:slug`.
  *
  * Devuelve `null` cuando el slug no existe (enlace viejo o mal escrito). No

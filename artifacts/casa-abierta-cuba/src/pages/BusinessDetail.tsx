@@ -19,6 +19,7 @@ import {
   Info,
   Languages,
   MapPin,
+  Pencil,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -46,6 +47,7 @@ import { absoluteUrl, businessPath, DEFAULT_OG_IMAGE } from '@/lib/site';
 import {
   createReport,
   getBusiness,
+  getBusinessOwnerId,
   listFavoriteIds,
   listReviews,
   toggleFavorite,
@@ -125,6 +127,8 @@ export default function BusinessDetail() {
   const [avatarLoadError, setAvatarLoadError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  /** Dueño del negocio (solo con sesión): habilita «Editar mi ficha». */
+  const [ownerId, setOwnerId] = useState<string | null>(null);
 
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -182,6 +186,25 @@ export default function BusinessDetail() {
     if (!id) return;
     void load();
   }, [id, load]);
+
+  /* Solo con sesión se consulta el dueño (`owner_id` es privado para anon). */
+  useEffect(() => {
+    if (!userId || !id) {
+      setOwnerId(null);
+      return;
+    }
+    let vivo = true;
+    getBusinessOwnerId(id)
+      .then((owner) => {
+        if (vivo) setOwnerId(owner);
+      })
+      .catch(() => {
+        if (vivo) setOwnerId(null);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [id, userId]);
 
   /** Recarga solo las reseñas tras publicar una: evita el parpadeo de `load`. */
   const recargarResenas = useCallback(async () => {
@@ -284,6 +307,8 @@ export default function BusinessDetail() {
   const esAlojamiento = business.service_type === 'alojamiento';
   // Casa completa: el precio es por toda la casa, no por habitación.
   const esCasaCompleta = business.price_unit === 'casa_completa';
+  // Solo el dueño del negocio ve el botón para editar su ficha.
+  const esPropietario = Boolean(userId && ownerId && ownerId === userId);
   const unidad = business.service_type === 'alojamiento' ? 'por noche' : 'precio orientativo';
   const foto = firstPhoto(business, { skipFirstLogoWhenAvailable: true });
   const fotosValidas = resolvePhotos(business);
@@ -651,6 +676,14 @@ export default function BusinessDetail() {
         >
           <CalendarCheck size={18} aria-hidden /> {t('ficha.request_booking')}
         </Link>
+        {esPropietario && (
+          <Link
+            href="/anfitrion"
+            className="button-ghost mt-3 inline-flex w-full justify-center gap-2 font-bold sm:ml-2 sm:w-auto"
+          >
+            <Pencil size={16} aria-hidden /> Editar mi ficha
+          </Link>
+        )}
         <p className="mt-2 text-xs text-tinta/60">{t('ficha.privacy')}</p>
       </div>
 

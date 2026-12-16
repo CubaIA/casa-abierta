@@ -4,7 +4,7 @@ import { BadgeCheck, Save, User } from 'lucide-react';
 import { listMyBusinesses, updateProfile } from '@/lib/marketplace';
 import { uploadProfileAvatar } from '@/lib/avatars';
 import { useAuth } from '@/lib/auth';
-import { normalizeRole } from '@/lib/roles';
+import { isHostRole, normalizeRole } from '@/lib/roles';
 import type { Business } from '@/lib/types';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { AvisoError } from '@/components/AvisoError';
@@ -124,6 +124,15 @@ export default function Perfil() {
       <h1 className="text-3xl font-extrabold text-azul inline-flex items-center gap-2">
         <User size={26} /> Mi perfil
       </h1>
+
+      {userId && isHostRole(profile?.role) && (
+        <Link
+          href="/anfitrion"
+          className="mt-3 inline-flex items-center gap-2 font-bold text-azul hover:underline"
+        >
+          <User size={18} aria-hidden /> Mi panel de anfitrión
+        </Link>
+      )}
 
       {profile && (
         <div className="mt-4 flex flex-wrap gap-2">

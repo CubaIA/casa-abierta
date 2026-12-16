@@ -351,6 +351,23 @@ export function Layout({ children }: { children: ReactNode }) {
                       </li>
                     );
                   })}
+                {/* Acceso directo al panel de anfitrión en «Mi cuenta»: misma
+                    condición de rol que usa la app para permitir /anfitrion. */}
+                {!loading && userId && hasAllowedRole(['provider', 'anfitrion', 'admin'], profile?.role) && (
+                  <li>
+                    <Link
+                      href="/anfitrion"
+                      onClick={() => setOpen(false)}
+                      aria-current={location === '/anfitrion' ? 'page' : undefined}
+                      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${
+                        location === '/anfitrion' ? 'bg-azul text-white' : 'text-texto-suave hover:bg-arena hover:text-azul'
+                      }`}
+                    >
+                      <User size={18} aria-hidden className="text-azul" />
+                      {t('nav.host_dashboard')}
+                    </Link>
+                  </li>
+                )}
                 {/* Nota: el mismo filtro `visibleNav` gobierna este menú y el
                     escritorio: "Publicar mi negocio" aparece con rol
                     provider/anfitrion/admin. */}
