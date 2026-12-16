@@ -678,7 +678,7 @@ export default function BusinessDetail() {
         </Link>
         {esPropietario && (
           <Link
-            href="/anfitrion"
+            href={`/anfitrion?editar=${encodeURIComponent(business.id)}`}
             className="button-ghost mt-3 inline-flex w-full justify-center gap-2 font-bold sm:ml-2 sm:w-auto"
           >
             <Pencil size={16} aria-hidden /> Editar mi ficha

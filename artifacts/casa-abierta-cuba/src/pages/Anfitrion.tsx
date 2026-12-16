@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'wouter';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearch } from 'wouter';
 import { Trash2, MinusCircle } from 'lucide-react';
-import { Building2, CalendarCheck, Inbox, MessageCircle, PlusCircle, RefreshCw } from 'lucide-react';
+import { Building2, CalendarCheck, Inbox, MessageCircle, Pencil, Plus, PlusCircle, RefreshCw } from 'lucide-react';
 import {
   DEMO_CATEGORIES,
   listCategories,
@@ -11,7 +11,8 @@ import {
   submitBusiness,
   SERVICE_TYPES,
 } from '@/lib/marketplace';
-import { uploadBusinessImages } from '@/lib/storage';
+import { removeBusinessImages, uploadBusinessImages } from '@/lib/storage';
+import { resolvePhotos } from '@/lib/images';
 import { actualizarEstadoLead, listarLeadsDelAnfitrion } from '@/lib/leads';
 import type { Business, BusinessRow, Lead, LeadStatus, RequestStatus, SubmitBusinessInput } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
@@ -54,6 +55,12 @@ export default function Anfitrion() {
   const [requests, setRequests] = useState<BusinessRow[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Ficha abierta en el editor de «Mis negocios». */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [cargadoUnaVez, setCargadoUnaVez] = useState(false);
+  const search = useSearch();
+  const editarParam = new URLSearchParams(search).get('editar');
+  const editarAplicado = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -68,8 +75,24 @@ export default function Anfitrion() {
       setLeads(ls);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error cargando tu panel');
+    } finally {
+      setCargadoUnaVez(true);
     }
   }, [userId]);
+
+  /** ?editar=<id>: abre la edición solo si la ficha pertenece al usuario. */
+  useEffect(() => {
+    if (!editarParam || loading || !cargadoUnaVez) return;
+    if (editarAplicado.current === editarParam) return;
+    editarAplicado.current = editarParam;
+    const propia = businesses.find((b) => b.id === editarParam);
+    if (propia) {
+      setTab('businesses');
+      setEditingId(propia.id);
+    } else {
+      setError('No encontramos esa ficha entre tus negocios o no te pertenece.');
+    }
+  }, [editarParam, loading, cargadoUnaVez, businesses]);
 
   /** Cambia el estado de una solicitud de reserva y refresca la lista. */
   const cambiarEstadoLead = useCallback(async (id: string, status: LeadStatus) => {
@@ -160,7 +183,17 @@ export default function Anfitrion() {
 
       <AvisoError mensaje={error} className="mt-4" />
 
-      {tab === 'businesses' && (
+      {tab === 'businesses' && editingId && businesses.some((b) => b.id === editingId) && (
+        <BusinessEditPanel
+          key={editingId}
+          business={businesses.find((b) => b.id === editingId)!}
+          userId={userId}
+          onRefresh={load}
+          onClose={() => setEditingId(null)}
+        />
+      )}
+
+      {tab === 'businesses' && !(editingId && businesses.some((b) => b.id === editingId)) && (
         <div className="mt-5 space-y-3">
           <div className="flex justify-between items-center">
             <PaymentButton />
@@ -189,6 +222,13 @@ export default function Anfitrion() {
                 {b.status === 'approved' && (
                   <Link href={`/negocio/${b.id}`} className="text-link mt-2 inline-flex text-sm">Ver en el catálogo</Link>
                 )}
+                <button
+                  type="button"
+                  className="button-ghost mt-2 inline-flex items-center gap-1.5 !py-1.5 !px-3 text-sm font-bold sm:ml-3"
+                  onClick={() => setEditingId(b.id)}
+                >
+                  <Pencil size={14} aria-hidden /> Editar ficha
+                </button>
               </article>
             );
           })}
@@ -296,6 +336,291 @@ export default function Anfitrion() {
         />
       )}
     </div>
+  );
+}
+
+/** Máximo de fotos por ficha (misma regla que el formulario de alta). */
+const MAX_FOTOS_EDICION = 8;
+
+interface FotoNuevaEdicion {
+  file: File;
+  preview: string;
+}
+
+/** Traduce a español los errores conocidos del RPC `host_edit_business`. */
+function traducirErrorHost(mensaje: string): string {
+  if (/could not find the function|PGRST202|does not exist/i.test(mensaje)) {
+    return 'La edición de fichas no está disponible en el servidor. Avisa al equipo de Casa Abierta.';
+  }
+  if (/permission denied|not authorized|no autorizado|sin permiso|row-level security|violates/i.test(mensaje)) {
+    return 'No tienes permiso para editar esta ficha. Solo su dueño puede cambiarla.';
+  }
+  if (/entre 20 y 1200|al menos 20|20 caracteres/i.test(mensaje)) {
+    return 'La descripción debe tener al menos 20 caracteres.';
+  }
+  return `No se pudieron guardar los cambios: ${mensaje}`;
+}
+
+/**
+ * Edición de una ficha existente desde «Mis negocios».
+ * Solo cambia descripción, «Detalles de la experiencia» y fotos, mediante el RPC
+ * `host_edit_business` (solo el dueño puede usarlo).
+ */
+function BusinessEditPanel({
+  business,
+  userId,
+  onRefresh,
+  onClose,
+}: {
+  business: Business;
+  userId: string;
+  onRefresh: () => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const [description, setDescription] = useState(business.description ?? '');
+  const [experienceDetails, setExperienceDetails] = useState(business.experience_details ?? '');
+  const [fotos, setFotos] = useState<string[]>(() => resolvePhotos(business));
+  const [quitadas, setQuitadas] = useState<string[]>([]);
+  const [nuevas, setNuevas] = useState<FotoNuevaEdicion[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const totalFotos = fotos.length + nuevas.length;
+
+  const quitarFoto = (i: number) => {
+    const url = fotos[i];
+    setOk(false);
+    setFotos(fotos.filter((_, j) => j !== i));
+    setQuitadas((prev) => [...prev, url]);
+  };
+
+  /** Mueve una foto existente a la posición 0: será la portada del catálogo. */
+  const usarComoPortada = (i: number) => {
+    setOk(false);
+    setFotos((prev) => {
+      const copia = [...prev];
+      const [url] = copia.splice(i, 1);
+      if (url) copia.unshift(url);
+      return copia;
+    });
+  };
+
+  const quitarNueva = (i: number) => {
+    setOk(false);
+    URL.revokeObjectURL(nuevas[i].preview);
+    setNuevas(nuevas.filter((_, j) => j !== i));
+  };
+
+  const anadirFotos = (files: File[]) => {
+    if (!files.length) return;
+    setError(null);
+    setOk(false);
+    const espacio = MAX_FOTOS_EDICION - totalFotos;
+    if (espacio <= 0) {
+      setError('Ya tienes 8 fotos (el máximo). Quita alguna antes de añadir otra.');
+      return;
+    }
+    const aceptadas = files.slice(0, espacio);
+    if (files.length > espacio) {
+      setError(`Máximo ${MAX_FOTOS_EDICION} fotos por ficha: solo se añadieron ${espacio}.`);
+    }
+    setNuevas((prev) => [...prev, ...aceptadas.map((f) => ({ file: f, preview: URL.createObjectURL(f) }))]);
+  };
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setOk(false);
+    const desc = description.trim();
+    if (desc.length < 20) {
+      setError('La descripción debe tener al menos 20 caracteres.');
+      return;
+    }
+    if (totalFotos > MAX_FOTOS_EDICION) {
+      setError(`Máximo ${MAX_FOTOS_EDICION} fotos por ficha.`);
+      return;
+    }
+    if (!supabase) {
+      setError('No hay conexión con el servidor: no se pueden guardar los cambios.');
+      return;
+    }
+    setBusy(true);
+    try {
+      let subidas: string[] = [];
+      if (nuevas.length) {
+        let avisoFoto: string | null = null;
+        subidas = await uploadBusinessImages(
+          userId,
+          business.id,
+          nuevas.map((n) => n.file),
+          { onError: (m) => { avisoFoto = m; } },
+        );
+        if (avisoFoto) throw new Error(avisoFoto);
+        if (!subidas.length) {
+          throw new Error('No se pudieron subir las fotos: comprueba el formato (jpg/png/webp) y el tamaño.');
+        }
+      }
+      const finales = [...fotos, ...subidas];
+      if (finales.length > MAX_FOTOS_EDICION) {
+        throw new Error(`Máximo ${MAX_FOTOS_EDICION} fotos por ficha.`);
+      }
+      const { error: rpcError } = await supabase.rpc('host_edit_business', {
+        target_business_id: business.id,
+        next_description: desc,
+        next_images: finales,
+        next_experience_details: experienceDetails.trim(),
+      });
+      if (rpcError) throw new Error(traducirErrorHost(rpcError.message));
+      // Las fotos quitadas se borran del almacenamiento en silencio: si falla
+      // por permisos, lo importante es que la lista ya quedó guardada.
+      if (quitadas.length) {
+        try {
+          await removeBusinessImages(quitadas);
+        } catch {
+          // Fallo de permisos o de red: se ignora.
+        }
+      }
+      nuevas.forEach((n) => URL.revokeObjectURL(n.preview));
+      setDescription(desc);
+      setFotos(finales);
+      setNuevas([]);
+      setQuitadas([]);
+      setOk(true);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? traducirErrorHost(err.message) : 'No se pudieron guardar los cambios.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} className="panel mt-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-extrabold text-azul">Editar ficha: {business.name}</h2>
+        <button type="button" className="button-ghost !text-sm font-bold" onClick={onClose} disabled={busy}>
+          ← Volver a mis negocios
+        </button>
+      </div>
+
+      <p className="rounded-xl border border-azul/30 bg-azul/5 p-3 text-sm font-semibold text-tinta">
+        El precio, la licencia y el sello los gestiona Casa Abierta. Para cambiarlos escríbenos por WhatsApp.
+      </p>
+
+      <div>
+        <label className="field-label" htmlFor={`host-edit-desc-${business.id}`}>Descripción</label>
+        <textarea
+          id={`host-edit-desc-${business.id}`}
+          className="field-input"
+          rows={4}
+          value={description}
+          onChange={(e) => { setDescription(e.target.value); setOk(false); }}
+          placeholder="20 a 1200 caracteres: qué ofreces, qué incluye, ambiente…"
+        />
+        <p className="field-hint">{description.trim().length}/1200 caracteres (mínimo 20)</p>
+      </div>
+
+      <div>
+        <label className="field-label" htmlFor={`host-edit-exp-${business.id}`}>Detalles de la experiencia</label>
+        <textarea
+          id={`host-edit-exp-${business.id}`}
+          className="field-input"
+          rows={3}
+          value={experienceDetails}
+          onChange={(e) => { setExperienceDetails(e.target.value); setOk(false); }}
+          placeholder="Actividades, idiomas, qué incluye…"
+        />
+        <p className="field-hint">Puede quedar vacío.</p>
+      </div>
+
+      <div>
+        <span className="field-label">Fotos del negocio</span>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {fotos.map((url, i) => (
+            <span
+              key={url}
+              className="relative inline-block h-20 w-20 overflow-hidden rounded-xl border border-arena-2 bg-azul-900"
+            >
+              <img src={url} alt={`Foto ${i + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              {i === 0 && (
+                <span className="absolute left-0 top-0 rounded-br-md bg-azul px-1 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                  Portada
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label={`Quitar foto ${i + 1}`}
+                className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/30 text-sm font-semibold text-white hover:bg-black/50"
+                onClick={() => quitarFoto(i)}
+              >
+                ✕
+              </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Usar la foto ${i + 1} como portada`}
+                  className="absolute inset-x-0 bottom-0 z-10 bg-black/70 py-0.5 text-[9px] font-bold uppercase text-white hover:bg-black/85"
+                  onClick={() => usarComoPortada(i)}
+                >
+                  Usar como portada
+                </button>
+              )}
+            </span>
+          ))}
+          {nuevas.map((n, i) => (
+            <span
+              key={n.preview}
+              className="relative inline-block h-20 w-20 overflow-hidden rounded-xl border-2 border-dashed border-azul bg-azul-900"
+            >
+              <img src={n.preview} alt={`Foto nueva ${i + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <span className="absolute left-0 top-0 rounded-br-md bg-verde px-1 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                Nueva
+              </span>
+              <button
+                type="button"
+                aria-label={`Quitar foto nueva ${i + 1}`}
+                className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/30 text-sm font-semibold text-white hover:bg-black/50"
+                onClick={() => quitarNueva(i)}
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+          {totalFotos < MAX_FOTOS_EDICION && (
+            <label className="cursor-pointer inline-flex items-center gap-1.5 self-start rounded-xl border-2 border-dashed border-arena-2 bg-white/60 px-3 py-2 text-sm text-tinta/70 transition hover:border-arena hover:bg-white">
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  anadirFotos(Array.from(e.target.files ?? []));
+                  e.target.value = '';
+                }}
+              />
+              <Plus size={16} aria-hidden /> Añadir fotos
+            </label>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-tinta/60">
+          Máximo {MAX_FOTOS_EDICION} fotos ({totalFotos} ahora). La primera es la portada del catálogo: usa «Usar como portada»
+          para cambiarla.
+        </p>
+      </div>
+
+      <AvisoError mensaje={error} />
+      {ok && <p className="form-success">Cambios guardados</p>}
+
+      <div className="flex flex-wrap gap-2">
+        <button className="button-primary font-bold" type="submit" disabled={busy}>
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+        <button className="button-ghost font-bold !text-sm" type="button" onClick={onClose} disabled={busy}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }
 
