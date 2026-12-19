@@ -275,6 +275,9 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
   const precio = precioVisible ?? String(t('reserva.no_price'));
   // Casa completa: el precio es por toda la casa, no por habitación.
   const esCasaCompleta = business.price_unit === 'casa_completa';
+  // Solo alojamiento con precio por noche usa "por habitación / noche", igual que en la ficha.
+  const esHabitacionPorNoche =
+    business.service_type === 'alojamiento' && business.price_unit === 'noche';
   /* Precio estimado: noches x precio por noche x habitaciones. */
   const precioNoche =
     typeof business.price_amount === 'number' && business.price_amount > 0 ? business.price_amount : null;
@@ -350,7 +353,11 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
             ) : (
               <>
                 <span className="text-azul">{precio}</span>
-                {precioVisible && <span className="ml-1 text-sm font-semibold text-tinta/60">{t('reserva.per_night')}</span>}
+                {precioVisible && (
+                  <span className="ml-1 text-sm font-semibold text-tinta/60">
+                    {esHabitacionPorNoche ? t('ficha.per_room_night') : t('reserva.per_night')}
+                  </span>
+                )}
               </>
             )}
           </p>
@@ -566,6 +573,12 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
           </div>
 
           <div className="sm:col-span-2">
+            <p className="mb-2 text-xs text-tinta/55">
+              Tu solicitud no es una reserva garantizada hasta que la confirmes. Si no confirmas en 24 horas, las fechas se liberan.{' '}
+              <Link href="/politica-de-cancelacion" className="font-semibold text-azul underline hover:text-azul-700">
+                Política de reserva y cancelación
+              </Link>
+            </p>
             <button type="submit" className="button-primary w-full" disabled={enviando}>
               <CalendarCheck size={18} aria-hidden /> {enviando ? t('reserva.sending') : t('reserva.submit')}
             </button>
