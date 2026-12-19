@@ -4,6 +4,33 @@ import { ArrowRight } from 'lucide-react';
 
 const SECCIONES: Array<{ titulo: string; parrafos: string[] }> = [
   {
+    titulo: 'Cómo funciona tu solicitud',
+    parrafos: [
+      'Cuando envías el formulario recibimos una solicitud, no una reserva confirmada. La revisamos y te escribimos.',
+      'Para guardar las fechas necesitamos que confirmes los nombres completos de quienes viajan y la fecha y hora de llegada o el número de vuelo. Una vez confirmado, guardamos tus fechas durante 24 horas mientras la casa responde.',
+      'Una solicitud no es una reserva garantizada hasta que tú y el anfitrión la confirmen.',
+    ],
+  },
+  {
+    titulo: 'Plazo de 24 horas',
+    parrafos: [
+      'Si no confirmas dentro de 24 horas, las fechas se liberan para otros viajeros. Si siguen disponibles, puedes volver a solicitarlas.',
+    ],
+  },
+  {
+    titulo: 'Reconfirmación antes de tu llegada',
+    parrafos: [
+      'Te escribimos 7 días y 48 horas antes de la llegada. Si no recibimos respuesta, el anfitrión puede liberar las fechas.',
+    ],
+  },
+  {
+    titulo: 'Si necesitas cancelar o cambiar',
+    parrafos: [
+      'Avísanos lo antes posible por el mismo canal. Así la casa puede ofrecer esas fechas a otros viajeros.',
+      'No presentarse sin avisar perjudica a la familia anfitriona, que dejó de recibir otros viajeros esos días. Las solicitudes futuras de quien no se presenta sin avisar pueden quedar sujetas a revisión.',
+    ],
+  },
+  {
     titulo: 'Quién decide la cancelación',
     parrafos: [
       'Casa Abierta Cuba es una plataforma intermediaria: conecta al viajero con el anfitrión, pero no es la agencia que presta el alojamiento ni el servicio. Por eso la política de cancelación de cada reserva la acuerda el viajero directamente con el anfitrión antes de pagar.',
@@ -13,6 +40,7 @@ const SECCIONES: Array<{ titulo: string; parrafos: string[] }> = [
   {
     titulo: 'Marco recomendado por Casa Abierta',
     parrafos: [
+      'Si el anfitrión te pide un depósito o pago anticipado, recomendamos este esquema:',
       'Para que ambas partes sepan qué esperar, recomendamos este esquema en alojamientos y experiencias, salvo que el anfitrión proponga otra cosa por escrito:',
       '· Cancelación con 7 días o más de antelación: reembolso del 100% del importe pagado.',
       '· Cancelación entre 7 y 3 días antes de la llegada: reembolso del 50%.',
@@ -45,7 +73,7 @@ const SECCIONES: Array<{ titulo: string; parrafos: string[] }> = [
 /** Página pública de política de cancelación (aislada del resto de la app). */
 export default function PoliticaCancelacion() {
   useEffect(() => {
-    document.title = 'Política de cancelación | Casa Abierta Cuba';
+    document.title = 'Política de reserva y cancelación | Casa Abierta Cuba';
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     if (description) {
       description.content =
@@ -56,7 +84,7 @@ export default function PoliticaCancelacion() {
   return (
     <article className="editorial-page page-shell legal-page">
       <div className="section-kicker">CASA ABIERTA · RESERVAS Y CANCELACIONES</div>
-      <h1>Política de cancelación</h1>
+      <h1>Política de reserva y cancelación</h1>
       <p className="editorial-lead">
         Cada reserva se acuerda con el anfitrión, y esa es la política que vale. Para que nadie improvise, publicamos un
         marco de recomendación claro: reembolso del 100% si cancelas con 7 días o más de antelación.

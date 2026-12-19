@@ -195,6 +195,10 @@ export function SolicitudReserva({ business }: { business: Business }) {
         <CalendarCheck size={20} aria-hidden /> Solicitar Reserva
       </button>
 
+      <p className="mt-2 text-xs text-tinta/55">
+        Tu solicitud no es una reserva garantizada hasta que la confirmes. Si no confirmas en 24 horas, las fechas se liberan.
+      </p>
+
       {/* Bloque de confianza: enlaces rápidos a las páginas de ayuda. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Link
@@ -207,7 +211,7 @@ export function SolicitudReserva({ business }: { business: Business }) {
           href="/politica-de-cancelacion"
           className="inline-flex items-center gap-1.5 font-semibold text-tinta/80 hover:underline"
         >
-          <CalendarDays size={15} aria-hidden /> Cancelación flexible
+          <CalendarDays size={15} aria-hidden /> Política de reserva
         </Link>
         <Link
           href="/faq"
@@ -252,6 +256,9 @@ export function SolicitudReserva({ business }: { business: Business }) {
               <div className="mt-4">
                 <p className="form-success" role="status">
                   {MENSAJE_EXITO}
+                </p>
+                <p className="mt-2 text-sm text-tinta/75">
+                  Te escribiremos para confirmar los nombres completos y la hora de llegada. Con esa confirmación guardamos tus fechas 24 horas.
                 </p>
                 {leadId && enlacesPartner && (
                   <div className="mt-3 rounded-xl border border-arena-2 bg-crema/70 p-3 text-sm text-tinta/80">

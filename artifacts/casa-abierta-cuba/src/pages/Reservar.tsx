@@ -361,6 +361,9 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
         <div className="mt-5 rounded-2xl border border-borde bg-white p-5 shadow-sm" role="status">
           <h2 className="text-lg font-extrabold text-azul">{t('reserva.success_title')}</h2>
           <p className="mt-2 text-sm text-tinta/75">{business.name} · {lugar}</p>
+          <p className="mt-2 text-sm text-tinta/75">
+            Te escribiremos para confirmar los nombres completos y la hora de llegada. Con esa confirmación guardamos tus fechas 24 horas.
+          </p>
           <a
             href={enlaceWhatsapp}
             target="_blank"

@@ -42,6 +42,13 @@ const PREGUNTAS: Pregunta[] = [
     respuesta: [
       'Como plataforma intermediaria, no imponemos la política de cancelación: las condiciones se acuerdan con el anfitrión. Aun así, publicamos un marco de recomendación para que ambas partes sepan qué esperar, y te pedimos acordar siempre por escrito la fecha límite y las condiciones antes de pagar.',
       'Puedes leer el detalle en nuestra política de cancelación.',
+      'Una solicitud no es una reserva garantizada hasta que la confirmes, y si no confirmas en 24 horas las fechas se liberan.',
+    ],
+  },
+  {
+    pregunta: '¿Mi solicitud ya es una reserva?',
+    respuesta: [
+      'No. Es una solicitud. Te escribimos para confirmar nombres completos y hora de llegada; con esa confirmación guardamos tus fechas 24 horas mientras la casa responde.',
     ],
   },
   {
