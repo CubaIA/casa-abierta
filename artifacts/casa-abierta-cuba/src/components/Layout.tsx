@@ -590,7 +590,7 @@ function Footer() {
             <li><Link href="/about" className="font-bold text-marino hover:underline">Sobre el proyecto</Link></li>
             <li><Link href="/status" className="font-bold text-marino hover:underline">Estado de la plataforma</Link></li>
             <li><Link href="/faq" className="font-bold text-marino hover:underline">Preguntas frecuentes</Link></li>
-            <li><Link href="/politica-de-cancelacion" className="font-bold text-marino hover:underline">Política de cancelación</Link></li>
+            <li><Link href="/politica-de-cancelacion" className="font-bold text-marino hover:underline">Política de reserva y cancelación</Link></li>
             <li><Link href="/seguridad" className="font-bold text-marino hover:underline">Seguridad y sello Verificado</Link></li>
             <li><Link href="/antifraud" className="font-bold text-marino hover:underline">Política antifraude</Link></li>
             <li><Link href="/privacy" className="font-bold text-marino hover:underline">Privacidad</Link></li>

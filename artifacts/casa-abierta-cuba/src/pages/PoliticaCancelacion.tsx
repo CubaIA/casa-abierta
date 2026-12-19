@@ -40,8 +40,7 @@ const SECCIONES: Array<{ titulo: string; parrafos: string[] }> = [
   {
     titulo: 'Marco recomendado por Casa Abierta',
     parrafos: [
-      'Si el anfitrión te pide un depósito o pago anticipado, recomendamos este esquema:',
-      'Para que ambas partes sepan qué esperar, recomendamos este esquema en alojamientos y experiencias, salvo que el anfitrión proponga otra cosa por escrito:',
+      'Si el anfitrión te pide un depósito o pago anticipado, recomendamos este esquema en alojamientos y experiencias, salvo que el anfitrión proponga otra cosa por escrito:',
       '· Cancelación con 7 días o más de antelación: reembolso del 100% del importe pagado.',
       '· Cancelación entre 7 y 3 días antes de la llegada: reembolso del 50%.',
       '· Cancelación con menos de 72 horas o no presentarse: el anfitrión puede retener el importe, ya que el alojamiento quedó bloqueado.',
@@ -77,7 +76,7 @@ export default function PoliticaCancelacion() {
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     if (description) {
       description.content =
-        'Cómo se acuerdan las cancelaciones en Casa Abierta Cuba y el marco de reembolso recomendado para viajeros y anfitriones.';
+        'Cómo funciona tu solicitud, el plazo de 24 horas y las condiciones de cancelación en Casa Abierta Cuba.';
     }
   }, []);
 
@@ -86,8 +85,7 @@ export default function PoliticaCancelacion() {
       <div className="section-kicker">CASA ABIERTA · RESERVAS Y CANCELACIONES</div>
       <h1>Política de reserva y cancelación</h1>
       <p className="editorial-lead">
-        Cada reserva se acuerda con el anfitrión, y esa es la política que vale. Para que nadie improvise, publicamos un
-        marco de recomendación claro: reembolso del 100% si cancelas con 7 días o más de antelación.
+        Cada reserva se acuerda con el anfitrión. Para que nadie improvise, esto es lo que debes saber: tu solicitud no es una reserva garantizada hasta que la confirmes, y guardamos tus fechas 24 horas una vez confirmados tus datos.
       </p>
 
       <div className="legal-sections">
