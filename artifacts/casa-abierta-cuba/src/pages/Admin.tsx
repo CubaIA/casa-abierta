@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { BadgeCheck, Building2, CalendarCheck, CheckCircle2, FileCheck2, Flag, ImageDown, Inbox, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
+import { BadgeCheck, Building2, CalendarCheck, CheckCircle2, FileCheck2, Flag, ImageDown, Inbox, Link2, MessageSquare, Pencil, Plus, RefreshCw, ShieldCheck, Star, Users, XCircle } from 'lucide-react';
 import {
   adminApproveReview,
   adminDeleteBusiness,
@@ -1405,6 +1405,45 @@ function leadVencido(l: Lead): boolean {
   return l.status === 'pending' && horasDesde(l.created_at) > 24;
 }
 
+/** Copia al portapapeles el enlace público de confirmación de una solicitud. */
+function BotonCopiarConfirmacion({ leadId }: { leadId: string }) {
+  const [estado, setEstado] = useState<'inicial' | 'copiado' | 'error'>('inicial');
+  const enlace = `https://casaabiertacuba.vercel.app/confirmar/${leadId}`;
+
+  async function copiar() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(enlace);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = enlace;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        if (!ok) throw new Error('copy');
+      }
+      setEstado('copiado');
+    } catch {
+      setEstado('error');
+    }
+    window.setTimeout(() => setEstado('inicial'), 2200);
+  }
+
+  return (
+    <button type="button" className="button-ghost !text-xs !py-1 !px-2.5" onClick={copiar}>
+      <Link2 size={14} aria-hidden />{' '}
+      {estado === 'copiado'
+        ? 'Enlace copiado'
+        : estado === 'error'
+          ? 'No se pudo copiar'
+          : 'Copiar enlace de confirmación'}
+    </button>
+  );
+}
+
 /**
  * Todas las solicitudes de reserva de la plataforma.
  *
@@ -1491,6 +1530,24 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
               )}
             </div>
             {l.message && <p className="mt-2 text-sm text-tinta/75">{l.message}</p>}
+            {(l.confirmed_at || l.confirmed_names || l.arrival_info) && (
+              <div className="mt-2 rounded-lg border border-verde-700/30 bg-verde/5 px-3 py-2 text-xs text-tinta/80">
+                {l.confirmed_at && (
+                  <p>
+                    <strong>Confirmada:</strong>{' '}
+                    {Number.isNaN(new Date(l.confirmed_at).getTime())
+                      ? l.confirmed_at
+                      : new Date(l.confirmed_at).toLocaleString('es-ES')}
+                  </p>
+                )}
+                {l.confirmed_names && (
+                  <p><strong>Nombres:</strong> {l.confirmed_names}</p>
+                )}
+                {l.arrival_info && (
+                  <p><strong>Llegada:</strong> {l.arrival_info}</p>
+                )}
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {l.status === 'pending' && (
                 <button
@@ -1509,6 +1566,7 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
                 </button>
               )}
               <BotonChatLead leadId={l.id} />
+              <BotonCopiarConfirmacion leadId={l.id} />
             </div>
           </article>
         );

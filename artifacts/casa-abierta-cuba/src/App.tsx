@@ -14,6 +14,7 @@ const Home = lazy(() => import('@/pages/Home'));
 const BusinessDetail = lazy(() => import('@/pages/BusinessDetail'));
 const Reservar = lazy(() => import('@/pages/Reservar'));
 const ReservaCorta = lazy(() => import('@/pages/ReservaCorta'));
+const Confirmar = lazy(() => import('@/pages/Confirmar'));
 const Entrar = lazy(() => import('@/pages/Entrar'));
 const MisSolicitudes = lazy(() => import('@/pages/MisSolicitudes'));
 const Favoritos = lazy(() => import('@/pages/Favoritos'));
@@ -105,6 +106,7 @@ export default function App() {
               <Route path="/negocio/:id" component={BusinessDetail} />
               <Route path="/reservar/:id" component={Reservar} />
               <Route path="/r/:slug" component={ReservaCorta} />
+              <Route path="/confirmar/:id" component={Confirmar} />
               <Route path="/entrar" component={Entrar} />
               <Route path="/perfil" component={Perfil} />
               <Route path="/update-password" component={UpdatePassword} />

@@ -158,6 +158,10 @@ export interface Lead {
   message: string | null;
   /** Origen de la visita (UTM o referrer). Null si la columna no existe o no hay dato. */
   source?: string | null;
+  /** Confirmación del viajero: fecha, nombres y llegada (columnas de `leads`). */
+  confirmed_at?: string | null;
+  confirmed_names?: string | null;
+  arrival_info?: string | null;
   status: LeadStatus;
   /** Negocio de la solicitud cuando la consulta lo trae con `businesses(...)`.
    *  `host_name` y `phone` se leen solo en el panel de administración. */

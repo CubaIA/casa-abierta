@@ -104,6 +104,7 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
+  const [leadId, setLeadId] = useState<string | null>(null);
   const abiertoEn = useRef(Date.now());
 
   /* Ocupación: las habitaciones mandan. El total sigue alimentando
@@ -225,7 +226,7 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
     setEnviando(true);
     setError(null);
     try {
-      await crearLead({
+      const idCreado = await crearLead({
         businessId: business.id,
         hostId: business.owner_id ?? null,
         fullName: form.nombre,
@@ -238,6 +239,7 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
         message: mensajeCompleto,
         source,
       });
+      setLeadId(idCreado);
       registrarEnvio('solicitudes');
       setEnviada(true);
     } catch (err) {
@@ -371,6 +373,14 @@ export function FormularioReserva({ businessId }: { businessId?: string } = {}) 
           <p className="mt-2 text-sm text-tinta/75">
             Te escribiremos para confirmar los nombres completos y la hora de llegada. Con esa confirmación guardamos tus fechas 24 horas.
           </p>
+          {leadId && (
+            <Link
+              href={`/confirmar/${leadId}`}
+              className="mt-4 inline-flex w-full items-center justify-center rounded-full border border-azul px-6 py-3 text-base font-extrabold text-azul transition hover:bg-azul/5"
+            >
+              Confirmar mis datos ahora
+            </Link>
+          )}
           <a
             href={enlaceWhatsapp}
             target="_blank"
