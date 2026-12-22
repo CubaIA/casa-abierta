@@ -1438,6 +1438,55 @@ export async function adminSetBusinessVerified(id: string, verified: boolean): P
   }
 }
 
+/**
+ * Comisiones acordadas por negocio (solo administrador).
+ * El RPC `admin_get_business_commissions` devuelve filas con `business_id` y
+ * `commission_fixed`; no se leen columnas distintas de esas dos.
+ */
+export interface AdminBusinessCommission {
+  business_id: string;
+  commission_fixed?: number | string | null;
+}
+
+export async function adminGetBusinessCommissions(): Promise<AdminBusinessCommission[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('admin_get_business_commissions');
+  if (error) {
+    if (isMissingRpc(error.message)) {
+      throw new Error(
+        'No se pudieron cargar las comisiones: la función admin_get_business_commissions no está disponible en el servidor.',
+      );
+    }
+    throw new Error(error.message);
+  }
+  if (Array.isArray(data)) return data as AdminBusinessCommission[];
+  if (data && typeof data === 'object') {
+    const lista = Object.values(data as Record<string, unknown>).find((v) => Array.isArray(v));
+    if (Array.isArray(lista)) return lista as AdminBusinessCommission[];
+  }
+  return [];
+}
+
+/** Guarda la comisión acordada de un negocio. Solo funciona con rol admin. */
+export async function adminSetBusinessCommission(businessId: string, amount: number): Promise<void> {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error('La comisión debe ser un número mayor o igual que 0.');
+  }
+  if (!supabase) return;
+  const { error } = await supabase.rpc('admin_set_business_commission', {
+    p_business_id: businessId,
+    p_amount: amount,
+  });
+  if (error) {
+    if (isMissingRpc(error.message)) {
+      throw new Error(
+        'No se pudo guardar la comisión: la función admin_set_business_commission no está disponible en el servidor.',
+      );
+    }
+    throw new Error(error.message);
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Auditoría legal (Ley 149 de 2022)                                   */
 /* ------------------------------------------------------------------ */

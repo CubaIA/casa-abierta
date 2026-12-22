@@ -6,6 +6,7 @@ import {
   adminDeleteBusiness,
   adminDeleteReview,
   adminEditBusiness,
+  adminGetBusinessCommissions,
   adminGetBusinessLegal,
   adminGetBusinessMintur,
   adminGetRequestContact,
@@ -15,6 +16,7 @@ import {
   adminListPendingReviews,
   adminListReports,
   adminListUsers,
+  adminSetBusinessCommission,
   adminSetBusinessFeatured,
   adminSetBusinessLegal,
   adminSetBusinessMintur,
@@ -147,6 +149,71 @@ function BusinessesTab({ onError }: { onError: (m: string | null) => void }) {
 
   /** Contador de contactos silenciosos por negocio (analítica, migración 011). */
   const [contactLeads, setContactLeads] = useState<Record<string, AdminContactLeads>>({});
+  /** Comisiones acordadas por negocio: dato privado, solo visible en Admin. */
+  const [comisiones, setComisiones] = useState<Record<string, number> | null>(null);
+  const [comisionesErr, setComisionesErr] = useState<string | null>(null);
+  const [comisionInputs, setComisionInputs] = useState<Record<string, string>>({});
+  const [comisionSavingId, setComisionSavingId] = useState<string | null>(null);
+  const [comisionMsg, setComisionMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
+
+  // Una sola lectura de comisiones al cargar la pestaña Negocios.
+  useEffect(() => {
+    let vivo = true;
+    adminGetBusinessCommissions()
+      .then((filas) => {
+        if (!vivo) return;
+        const mapa: Record<string, number> = {};
+        for (const fila of filas) {
+          if (!fila || typeof fila.business_id !== 'string') continue;
+          const n = Number(fila.commission_fixed ?? 0);
+          mapa[fila.business_id] = Number.isFinite(n) && n > 0 ? n : 0;
+        }
+        setComisiones(mapa);
+      })
+      .catch((e: unknown) => {
+        if (!vivo) return;
+        setComisiones({});
+        setComisionesErr(e instanceof Error ? e.message : 'No se pudieron cargar las comisiones acordadas.');
+      });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  /** Guarda la comisión acordada de un negocio sin recargar la página. */
+  const guardarComision = async (b: Business) => {
+    const texto = (comisionInputs[b.id] ?? '').trim();
+    const n = texto === '' ? NaN : Number(texto.replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0) {
+      setComisionMsg((p) => ({
+        ...p,
+        [b.id]: { ok: false, text: 'La comisión debe ser un número mayor o igual que 0.' },
+      }));
+      return;
+    }
+    setComisionMsg((p) => {
+      const copia = { ...p };
+      delete copia[b.id];
+      return copia;
+    });
+    setComisionSavingId(b.id);
+    try {
+      await adminSetBusinessCommission(b.id, n);
+      setComisiones((prev) => ({ ...(prev ?? {}), [b.id]: n }));
+      setComisionInputs((prev) => ({ ...prev, [b.id]: String(n) }));
+      setComisionMsg((p) => ({ ...p, [b.id]: { ok: true, text: 'Comisión guardada.' } }));
+    } catch (e) {
+      setComisionMsg((p) => ({
+        ...p,
+        [b.id]: {
+          ok: false,
+          text: e instanceof Error ? e.message : 'No se pudo guardar la comisión.',
+        },
+      }));
+    } finally {
+      setComisionSavingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!supabase || businesses === null) return;
@@ -212,6 +279,7 @@ function BusinessesTab({ onError }: { onError: (m: string | null) => void }) {
         <button className="button-ghost" onClick={reload}><RefreshCw size={14} /> Actualizar</button>
       </div>
       <AvisoError mensaje={err} operador />
+      <AvisoError mensaje={comisionesErr} operador />
       {businesses === null && !err && <div className="empty-state">Cargando…</div>}
       {businesses?.length === 0 && <div className="empty-state">No hay negocios registrados.</div>}
       <button onClick={() => setIsModalOpen(true)} className="bg-blue-600 text-white px-4 py-2 rounded mb-4">+ Añadir Nuevo Negocio</button>
@@ -326,6 +394,18 @@ function BusinessesTab({ onError }: { onError: (m: string | null) => void }) {
               <XCircle size={14} /> Eliminar
             </button>
           </div>
+          {b.service_type === 'alojamiento' && (
+            <ComisionAcordadaBloque
+              businessId={b.id}
+              valor={comisiones?.[b.id] ?? 0}
+              cargando={comisiones === null}
+              input={comisionInputs[b.id] ?? ''}
+              saving={comisionSavingId === b.id}
+              mensaje={comisionMsg[b.id] ?? null}
+              onInput={(texto) => setComisionInputs((prev) => ({ ...prev, [b.id]: texto }))}
+              onGuardar={() => void guardarComision(b)}
+            />
+          )}
           {editId === b.id && (
             <BusinessEditor
               business={b}
@@ -340,6 +420,79 @@ function BusinessesTab({ onError }: { onError: (m: string | null) => void }) {
           )}
         </article>
       ))}
+    </div>
+  );
+}
+
+/** Formato simple de una comisión: entero si no tiene decimales, si no 2 decimales. */
+function formatoComision(valor: number): string {
+  return Number.isInteger(valor) ? String(valor) : valor.toFixed(2);
+}
+
+/** Bloque privado de la comisión acordada: solo se muestra en Admin → Negocios. */
+function ComisionAcordadaBloque({
+  businessId,
+  valor,
+  cargando,
+  input,
+  saving,
+  mensaje,
+  onInput,
+  onGuardar,
+}: {
+  businessId: string;
+  valor: number;
+  cargando: boolean;
+  input: string;
+  saving: boolean;
+  mensaje: { ok: boolean; text: string } | null;
+  onInput: (texto: string) => void;
+  onGuardar: () => void;
+}) {
+  const inputId = `comision-acordada-${businessId}`;
+  return (
+    <div className="mt-4 rounded-xl border border-arena-2 bg-arena/40 p-3">
+      <p className="text-sm font-bold text-azul">Comisión acordada (USD por habitación y noche)</p>
+      <p className="mt-1 text-sm text-tinta/80">
+        {cargando
+          ? 'Cargando comisión…'
+          : valor > 0
+            ? `Comisión acordada: ${formatoComision(valor)} USD`
+            : 'Sin definir'}
+      </p>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <div>
+          <label className="field-label" htmlFor={inputId}>
+            Comisión acordada (USD)
+          </label>
+          <input
+            id={inputId}
+            className="field-input !w-40"
+            type="number"
+            min="0"
+            step="0.01"
+            value={input}
+            onChange={(e) => onInput(e.target.value)}
+            placeholder="0.00"
+          />
+        </div>
+        <button
+          type="button"
+          className="button-primary !py-1.5 !px-3 text-sm"
+          disabled={saving}
+          onClick={onGuardar}
+        >
+          {saving ? 'Guardando…' : 'Guardar comisión'}
+        </button>
+      </div>
+      {mensaje && (
+        <p
+          role={mensaje.ok ? 'status' : 'alert'}
+          className={`mt-1 text-sm font-semibold ${mensaje.ok ? 'text-verde-600' : 'text-terracota-600'}`}
+        >
+          {mensaje.text}
+        </p>
+      )}
     </div>
   );
 }
