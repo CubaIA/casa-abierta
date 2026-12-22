@@ -304,8 +304,8 @@ export default function Anfitrion() {
                   <p>Salida: <strong>{l.check_out ?? '—'}</strong></p>
                   <p>Huéspedes: <strong>{l.guests ?? '—'}</strong></p>
                   <p>Presupuesto: <strong>{l.budget ?? 'A consultar'}</strong></p>
-                  <p>Correo: <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a></p>
-                  <p>Teléfono: <a className="text-link" href={`tel:${l.tourist_phone}`}>{l.tourist_phone}</a></p>
+                  <p>Correo: {l.host_authorized_at ? <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a> : 'Datos del viajero ocultos hasta autorización del administrador.'}</p>
+                  <p>Teléfono: {l.tourist_phone ? <a className="text-link" href={`tel:${l.tourist_phone}`}>{l.tourist_phone}</a> : '—'}</p>
                 </div>
                 {l.message && <p className="mt-2 text-sm text-tinta/75">{l.message}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">

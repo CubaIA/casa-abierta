@@ -162,6 +162,8 @@ export interface Lead {
   confirmed_at?: string | null;
   confirmed_names?: string | null;
   arrival_info?: string | null;
+  /** Autorización del administrador para ver datos del viajero (null = no autorizada). */
+  host_authorized_at?: string | null;
   status: LeadStatus;
   /** Negocio de la solicitud cuando la consulta lo trae con `businesses(...)`.
    *  `host_name` y `phone` se leen solo en el panel de administración. */

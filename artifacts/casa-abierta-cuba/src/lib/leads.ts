@@ -153,14 +153,11 @@ export async function crearLead(input: NuevoLead): Promise<string> {
 /** Solicitudes recibidas por un anfitrión, de la más reciente a la más antigua. */
 export async function listarLeadsDelAnfitrion(hostId: string): Promise<Lead[]> {
   if (supabase) {
-    const { data, error } = await supabase
-      .from('leads')
-      .select('*')
-      .eq('host_id', hostId)
-      .order('created_at', { ascending: false });
+    // Las solicitudes del anfitrión se leen por la RPC host_get_leads (sesión),
+    // que oculta datos del viajero hasta que un administrador autorice.
+    const { data, error } = await supabase.rpc('host_get_leads');
     if (error) {
       console.error('[leads] Error leyendo las solicitudes del anfitrión:', error);
-      // Proyecto sin la migración 016: panel vacío, no error de página.
       if (esTablaAusente(error.message)) return [];
       throw new Error(error.message);
     }
