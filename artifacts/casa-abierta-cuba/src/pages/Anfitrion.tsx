@@ -908,7 +908,7 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
           <p className="text-sm font-semibold text-azul">
             Precio que verán los viajeros: {precioPublicado.toFixed(2)} USD por habitación / noche (tu precio + tu comisión)
           </p>
-          <label className="flex items-start gap-2 text-sm font-semibold">
+          <label className="flex items-start gap-2 text-sm font-semibold text-slate-700">
             <input
               type="checkbox"
               required
@@ -1075,7 +1075,7 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
       </div>
 
 
-      <label className="inline-flex items-center gap-2 text-sm font-semibold">
+      <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
         <input type="checkbox" checked={form.lgbt_friendly} onChange={(e) => set('lgbt_friendly', e.target.checked)} />
         Ofrecemos un entorno LGBT friendly (declaración de servicio, no es una certificación oficial)
       </label>
