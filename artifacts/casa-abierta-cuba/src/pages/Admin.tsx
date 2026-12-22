@@ -40,7 +40,7 @@ import type { Business, BusinessRow, ContactMessage, Lead, LeadStatus, Profile, 
 import { useAuth } from '@/lib/auth';
 import { BusinessForm } from './Anfitrion';
 import { AdminLayout, type AdminTabItem } from '@/components/AdminLayout';
-import { actualizarEstadoLead, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
+import { actualizarEstadoLead, adminAutorizarLead, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
 import { BotonChatLead } from '@/components/BotonChatLead';
 import { actualizarEstadoPartner, listarPartners, type Partner, type PartnerStatus } from '@/lib/partners';
 
@@ -1567,6 +1567,21 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
               )}
               <BotonChatLead leadId={l.id} />
               <BotonCopiarConfirmacion leadId={l.id} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className={`badge ${l.host_authorized_at ? 'badge-green' : 'badge-gold'}`}>
+                {l.host_authorized_at ? 'Autorizada para anfitrión' : 'Pendiente de autorizar'}
+              </span>
+              <button
+                className="button-ghost !text-xs !py-1 !px-2.5"
+                onClick={wrap(
+                  () => adminAutorizarLead(l.id, !l.host_authorized_at),
+                  onError,
+                  reload,
+                )}
+              >
+                {l.host_authorized_at ? 'Quitar autorización' : 'Autorizar para anfitrión'}
+              </button>
             </div>
           </article>
         );

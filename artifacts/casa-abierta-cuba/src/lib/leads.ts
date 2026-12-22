@@ -235,6 +235,20 @@ export async function listarTodosLosLeads(): Promise<LeadsAdminResultado> {
   return { leads: leerDemo(), aviso: null };
 }
 
+/** Autoriza o quita la autorización de una solicitud para el anfitrión (solo admin). */
+export async function adminAutorizarLead(leadId: string, authorize: boolean): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data, error } = await supabase.rpc('admin_authorize_lead', {
+    p_lead_id: leadId,
+    p_authorize: authorize,
+  });
+  if (error) {
+    console.error('[leads] Error autorizando la solicitud:', error);
+    throw new Error(error.message);
+  }
+  if (data !== true) throw new Error('No se pudo actualizar la autorización de la solicitud.');
+}
+
 /** Solicitudes de un conjunto de casas (panel de agencia). */
 export async function listarLeadsDeNegocios(businessIds: string[]): Promise<Lead[]> {
   if (businessIds.length === 0) return [];
