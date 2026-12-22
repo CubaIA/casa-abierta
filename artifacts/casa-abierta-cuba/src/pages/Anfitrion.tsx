@@ -22,7 +22,6 @@ import { AvisoError } from '@/components/AvisoError';
 import { BotonChatLead } from '@/components/BotonChatLead';
 import {
   ADMIN_WHATSAPP,
-  SUPPORT_WHATSAPP,
   mensajeRevisionNegocio,
   whatsappLink,
 } from '@/lib/whatsapp';
@@ -992,29 +991,6 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
           </div>
         </>
       )}
-
-      {/* Documentación legal: opcional. La licencia no se pide en el formulario
-          (es un dato privado que solo registra el administrador); el anfitrión
-          la envía por WhatsApp si quiere optar al sello «Verificado». */}
-      <div className="rounded-xl border border-arena-2 bg-arena/40 p-3">
-        <p className="field-label !mb-1">Documentación legal (opcional)</p>
-        <p className="text-sm leading-relaxed text-tinta/75">
-          Para obtener el sello de 'Verificado', debe enviar una foto de su licencia legal directamente a nuestro
-          WhatsApp de soporte (+53 5 6289645). Este documento es de uso estrictamente confidencial y solo se utiliza
-          para comprobar que su negocio opera según dicta la ley.
-        </p>
-        <a
-          href={whatsappLink(
-            SUPPORT_WHATSAPP,
-            'Hola, quiero enviar la foto de mi licencia legal para obtener el sello de Verificado en Casa Abierta Cuba',
-          )}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 inline-flex items-center gap-2 rounded-full bg-verde px-4 py-2 text-sm font-bold text-white hover:brightness-95"
-        >
-          <MessageCircle size={15} aria-hidden /> Enviar mi licencia por WhatsApp
-        </a>
-      </div>
 
       <div>
         <label className="field-label" htmlFor="b-photos">Fotos del negocio</label>
