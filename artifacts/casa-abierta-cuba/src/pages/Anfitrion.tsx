@@ -678,10 +678,16 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
   const [success, setSuccess] = useState(false);
   const [precioNoche, setPrecioNoche] = useState('');
   const [moneda, setMoneda] = useState('USD');
+  const [neto, setNeto] = useState('');
+  const [comision, setComision] = useState('');
+  const [aceptaComision, setAceptaComision] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreview, setPhotoPreview] = useState<string[]>([]);
   /** Declaración jurada de licencias y aceptación del tratamiento de datos. */
   const [legalAccepted, setLegalAccepted] = useState(false);
+  const netoNumCalc = neto.trim() ? Number(neto.replace(',', '.')) : NaN;
+  const comisionNumCalc = comision.trim() ? Number(comision.replace(',', '.')) : NaN;
+  const precioPublicado = (Number.isFinite(netoNumCalc) ? netoNumCalc : 0) + (Number.isFinite(comisionNumCalc) ? comisionNumCalc : 0);
 
   /** Mueve una foto a la posición 0: será la portada del catálogo. */
   const usarComoPortada = (i: number) => {
@@ -728,14 +734,33 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
     setForm((f) => ({ ...f, [key]: value }));
 
   async function onSubmit(e: React.FormEvent) {
-    const precioNocheNum = precioNoche.trim() ? Number(precioNoche.replace(',', '.')) : null;
-    if (precioNocheNum !== null && (!Number.isFinite(precioNocheNum) || precioNocheNum < 0)) {
-      return setError('El precio por noche debe ser un número igual o mayor que cero.');
-    }
-    const monedaStr = moneda.trim().toUpperCase() || 'USD';
     e.preventDefault();
     if (!userId) return;
     setError(null);
+
+    const esAlojamiento = form.service_type === 'alojamiento';
+    let precioNocheNum: number | null = null;
+    let monedaStr = moneda.trim().toUpperCase() || 'USD';
+    let netoVal: number | null = null;
+    let comisionVal: number | null = null;
+    if (esAlojamiento) {
+      const n = neto.trim() ? Number(neto.replace(',', '.')) : NaN;
+      const c = comision.trim() ? Number(comision.replace(',', '.')) : NaN;
+      if (!Number.isFinite(n) || n < 0) return setError('Tu precio neto debe ser un número igual o mayor que cero.');
+      if (!Number.isFinite(c) || c < 0) return setError('Tu comisión debe ser un número igual o mayor que cero.');
+      if (!aceptaComision) return setError('Debes aceptar que esta comisión se paga a Casa Abierta Cuba por cada reserva.');
+      netoVal = n;
+      comisionVal = c;
+      precioNocheNum = n + c;
+      monedaStr = 'USD';
+    } else {
+      const p = precioNoche.trim() ? Number(precioNoche.replace(',', '.')) : null;
+      if (p !== null && (!Number.isFinite(p) || p < 0)) {
+        return setError('El precio por noche debe ser un número igual o mayor que cero.');
+      }
+      precioNocheNum = p;
+      monedaStr = moneda.trim().toUpperCase() || 'USD';
+    }
 
     if (form.name.trim().length < 2) return setError('Ponle un nombre a tu negocio (mínimo 2 caracteres).');
     if (form.description.trim().length < 20) return setError('La descripción debe tener al menos 20 caracteres.');
@@ -759,7 +784,7 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
           ? await uploadBusinessImages(userId, 'pending', photos, { onError: (m) => { avisoFoto = m; } })
           : [];
       if (avisoFoto) return setError(avisoFoto);
-      await submitBusiness(userId, {
+      const newBusinessId = await submitBusiness(userId, {
         ...form,
         name: form.name.trim(),
         municipality: form.municipality.trim(),
@@ -767,6 +792,25 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         price_currency: monedaStr,
         photos: photoUrls.length ? photoUrls : form.photos,
       });
+      // Para alojamiento, registra el neto y la comisión en la BD.
+      if (esAlojamiento && supabase) {
+        try {
+          const { error: rpcErr } = await supabase.rpc('host_set_commission', {
+            p_business_id: newBusinessId,
+            p_net: netoVal,
+            p_commission: comisionVal,
+            p_accept: true,
+          });
+          if (rpcErr) throw rpcErr;
+        } catch (rpcError) {
+          setError(
+            'El negocio se creó como pendiente, pero no se pudo registrar la comisión. ' +
+              (rpcError instanceof Error ? rpcError.message : String(rpcError)),
+          );
+          setBusy(false);
+          return;
+        }
+      }
       // La ficha ya está guardada como «pending»: se abre el chat del
       // administrador con el aviso de revisión y el estado de la licencia.
       window.open(
@@ -830,31 +874,77 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
-      {/* Precio del negocio: cantidad numérica (USD) y moneda. */}
-      <div>
-        <label className="field-label" htmlFor="b-precio">Precio por noche (USD)</label>
-        <input
-          id="b-precio"
-          className="field-input"
-          type="number"
-          min="0"
-          step="0.01"
-          value={precioNoche}
-          onChange={(e) => setPrecioNoche(e.target.value)}
-          placeholder="0.00"
-        />
-      </div>
-
-      <div>
-        <label className="field-label" htmlFor="b-moneda">Moneda</label>
-        <input
-          id="b-moneda"
-          className="field-input"
-          value={moneda}
-          onChange={(e) => setMoneda(e.target.value)}
-          placeholder="USD"
-        />
-      </div>
+      {/* Precio: para alojamiento se pide neto + comisión; otros servicios conservan el campo único. */}
+      {form.service_type === 'alojamiento' ? (
+        <>
+          <div>
+            <label className="field-label" htmlFor="b-neto">Tu precio neto por habitación por noche (USD) *</label>
+            <input
+              id="b-neto"
+              className="field-input"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={neto}
+              onChange={(e) => setNeto(e.target.value)}
+              placeholder="0.00"
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="b-comision">Tu comisión para Casa Abierta Cuba por habitación por noche (USD) *</label>
+            <input
+              id="b-comision"
+              className="field-input"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={comision}
+              onChange={(e) => setComision(e.target.value)}
+              placeholder="0.00"
+            />
+          </div>
+          <p className="text-sm font-semibold text-azul">
+            Precio que verán los viajeros: {precioPublicado.toFixed(2)} USD por habitación / noche (tu precio + tu comisión)
+          </p>
+          <label className="flex items-start gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              required
+              checked={aceptaComision}
+              onChange={(e) => setAceptaComision(e.target.checked)}
+            />
+            <span>Entiendo que esta comisión se paga a Casa Abierta Cuba por cada reserva que me envíe.</span>
+          </label>
+        </>
+      ) : (
+        <>
+          <div>
+            <label className="field-label" htmlFor="b-precio">Precio por noche (USD)</label>
+            <input
+              id="b-precio"
+              className="field-input"
+              type="number"
+              min="0"
+              step="0.01"
+              value={precioNoche}
+              onChange={(e) => setPrecioNoche(e.target.value)}
+              placeholder="0.00"
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="b-moneda">Moneda</label>
+            <input
+              id="b-moneda"
+              className="field-input"
+              value={moneda}
+              onChange={(e) => setMoneda(e.target.value)}
+              placeholder="USD"
+            />
+          </div>
+        </>
+      )}
 
       {/* Documentación legal: opcional. La licencia no se pide en el formulario
           (es un dato privado que solo registra el administrador); el anfitrión
@@ -984,53 +1074,6 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
         <p className="field-hint">Separa con comas o puntos; el formulario acepta ambos al guardar.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-      <div>
-        <label className="field-label" htmlFor="b-precio">Precio por noche (USD)</label>
-        <input
-          id="b-precio"
-          className="field-input"
-          type="number"
-          min="0"
-          step="0.01"
-          value={precioNoche}
-          onChange={(e) => setPrecioNoche(e.target.value)}
-          placeholder="0.00"
-        />
-      </div>
-      <div>
-        <label className="field-label" htmlFor="b-moneda">Moneda</label>
-        <input
-          id="b-moneda"
-          className="field-input"
-          value={moneda}
-          onChange={(e) => setMoneda(e.target.value)}
-          placeholder="USD"
-        />
-      </div>
-      <div>
-        <label className="field-label" htmlFor="b-langs">Idiomas</label>
-        <input
-          id="b-langs"
-          className="field-input"
-          value={form.languages.join(', ')}
-          onChange={(e) => set('languages', parseTagList(e.target.value))}
-          placeholder="ej. español, inglés, francés"
-        />
-        <p className="field-hint">Separa con comas o puntos; el formulario acepta ambos al guardar.</p>
-      </div>
-      <div>
-        <label className="field-label" htmlFor="b-rec">Recomendado para</label>
-        <input
-          id="b-rec"
-          className="field-input"
-          value={form.recommended_for.join(', ')}
-          onChange={(e) => set('recommended_for', parseTagList(e.target.value))}
-          placeholder="ej. parejas, familias, grupos"
-        />
-        <p className="field-hint">Separa con comas o puntos; el formulario acepta ambos al guardar.</p>
-      </div>
-      </div>
 
       <label className="inline-flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={form.lgbt_friendly} onChange={(e) => set('lgbt_friendly', e.target.checked)} />

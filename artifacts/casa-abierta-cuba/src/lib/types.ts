@@ -215,6 +215,9 @@ export interface SubmitBusinessInput {
   lgbt_friendly: boolean;
   phone: string;
   email: string;
+  /** Precio por noche (alojamiento u otros servicios). */
+  price_amount?: number | null;
+  price_currency?: string;
   /** Licencia o documentación legal declarada bajo juramento (Ley 149 de 2022). */
   license_number: string;
 }
