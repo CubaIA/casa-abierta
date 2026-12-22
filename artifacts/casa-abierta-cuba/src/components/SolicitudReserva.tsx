@@ -280,6 +280,14 @@ export function SolicitudReserva({ business }: { business: Business }) {
                     Ir al chat con el anfitrión
                   </Link>
                 )}
+                {leadId && (
+                  <Link
+                    href={`/confirmar/${leadId}`}
+                    className="mt-4 inline-flex w-full items-center justify-center rounded-full border border-azul px-6 py-3 text-base font-extrabold text-azul transition hover:bg-azul/5"
+                  >
+                    Confirmar mis datos ahora
+                  </Link>
+                )}
                 <button type="button" className="button-ghost mt-3" onClick={cerrar}>
                   Cerrar
                 </button>
