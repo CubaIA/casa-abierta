@@ -676,8 +676,24 @@ const PROVINCES = [
   'Santiago de Cuba', 'Guantánamo', 'Isla de la Juventud',
 ];
 
+/** Comisión mínima por habitación y noche para anfitriones (no aplica al administrador). */
+const COMISION_MINIMA_USD = 5;
+const MENSAJE_COMISION_MINIMA = 'La comisión mínima es 5 USD por habitación y noche.';
+
+/** Traduce a español el error del RPC `host_set_commission`. */
+function mensajeErrorComision(mensaje: string): string {
+  if (/comisi[oó]n.*(m[ií]nim|menor)|m[ií]nim.*comisi|minimum.*commission|commission.*minimum/i.test(mensaje)) {
+    return MENSAJE_COMISION_MINIMA;
+  }
+  if (/could not find the function|PGRST202|does not exist/i.test(mensaje)) {
+    return 'El registro de la comisión no está disponible en el servidor. Avisa al equipo de Casa Abierta.';
+  }
+  return `No se pudo registrar la comisión: ${mensaje}`;
+}
+
 export function BusinessForm({ onDone }: { onDone: () => void }) {
   const { userId, profile } = useAuth();
+  const esAdmin = profile?.role === 'admin';
   const [categories, setCategories] = useState(DEMO_CATEGORIES);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -693,6 +709,8 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
   const [legalAccepted, setLegalAccepted] = useState(false);
   const netoNumCalc = neto.trim() ? Number(neto.replace(',', '.')) : NaN;
   const comisionNumCalc = comision.trim() ? Number(comision.replace(',', '.')) : NaN;
+  const comisionMenorAlMinimo =
+    !esAdmin && Number.isFinite(comisionNumCalc) && comisionNumCalc < COMISION_MINIMA_USD;
   const precioPublicado = (Number.isFinite(netoNumCalc) ? netoNumCalc : 0) + (Number.isFinite(comisionNumCalc) ? comisionNumCalc : 0);
 
   /** Mueve una foto a la posición 0: será la portada del catálogo. */
@@ -754,6 +772,7 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
       const c = comision.trim() ? Number(comision.replace(',', '.')) : NaN;
       if (!Number.isFinite(n) || n < 0) return setError('Tu precio neto debe ser un número igual o mayor que cero.');
       if (!Number.isFinite(c) || c < 0) return setError('Tu comisión debe ser un número igual o mayor que cero.');
+      if (!esAdmin && c < COMISION_MINIMA_USD) return setError(MENSAJE_COMISION_MINIMA);
       if (!aceptaComision) return setError('Debes aceptar que esta comisión se paga a Casa Abierta Cuba por cada reserva.');
       netoVal = n;
       comisionVal = c;
@@ -809,9 +828,21 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
           });
           if (rpcErr) throw rpcErr;
         } catch (rpcError) {
+          const mensajeOriginal = rpcError instanceof Error ? rpcError.message : String(rpcError);
+          // La ficha ya se creó como pendiente. Si la comisión falla, se intenta
+          // borrarla para no dejar el negocio a medias.
+          let fichaCancelada = false;
+          try {
+            const { error: delErr } = await supabase.from('businesses').delete().eq('id', newBusinessId);
+            fichaCancelada = !delErr;
+          } catch {
+            fichaCancelada = false;
+          }
           setError(
-            'El negocio se creó como pendiente, pero no se pudo registrar la comisión. ' +
-              (rpcError instanceof Error ? rpcError.message : String(rpcError)),
+            mensajeErrorComision(mensajeOriginal) +
+              (fichaCancelada
+                ? ' No se envió la ficha. Corrige el dato y vuelve a intentarlo.'
+                : ' La ficha quedó pendiente sin comisión registrada. Escribe al equipo de Casa Abierta para corregirla.'),
           );
           setBusy(false);
           return;
@@ -903,13 +934,23 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
               id="b-comision"
               className="field-input"
               type="number"
-              min="0"
+              min={esAdmin ? '0' : String(COMISION_MINIMA_USD)}
               step="0.01"
               required
               value={comision}
               onChange={(e) => setComision(e.target.value)}
               placeholder="0.00"
+              aria-invalid={comisionMenorAlMinimo}
+              style={comisionMenorAlMinimo ? { borderColor: '#dc2626' } : undefined}
             />
+            {!esAdmin && !comisionMenorAlMinimo && (
+              <p className="field-hint">{MENSAJE_COMISION_MINIMA}</p>
+            )}
+            {comisionMenorAlMinimo && (
+              <p role="alert" className="mt-1 text-sm font-semibold text-red-600">
+                {MENSAJE_COMISION_MINIMA}
+              </p>
+            )}
           </div>
           <p className="text-sm font-semibold text-azul">
             Precio que verán los viajeros: {precioPublicado.toFixed(2)} USD por habitación / noche (tu precio + tu comisión)
@@ -1103,7 +1144,11 @@ export function BusinessForm({ onDone }: { onDone: () => void }) {
       <AvisoError mensaje={error} />
       {success && <p className="form-success">¡Ficha enviada! La revisaremos y te avisaremos su estado.</p>}
 
-      <button className="button-primary" disabled={busy || !legalAccepted} type="submit">
+      <button
+        className="button-primary"
+        disabled={busy || !legalAccepted || (form.service_type === 'alojamiento' && comisionMenorAlMinimo)}
+        type="submit"
+      >
         {busy ? 'Enviando…' : 'Enviar a revisión'}
       </button>
       {!legalAccepted && (
