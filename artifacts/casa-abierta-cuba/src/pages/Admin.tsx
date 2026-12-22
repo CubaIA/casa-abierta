@@ -42,7 +42,7 @@ import type { Business, BusinessRow, ContactMessage, Lead, LeadStatus, Profile, 
 import { useAuth } from '@/lib/auth';
 import { BusinessForm } from './Anfitrion';
 import { AdminLayout, type AdminTabItem } from '@/components/AdminLayout';
-import { actualizarEstadoLead, adminAutorizarLead, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
+import { actualizarEstadoLead, adminAutorizarLead, adminCrearLeadManual, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
 import { BotonChatLead } from '@/components/BotonChatLead';
 import { actualizarEstadoPartner, listarPartners, type Partner, type PartnerStatus } from '@/lib/partners';
 
@@ -1610,12 +1610,37 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
   const avisoNegocios = rows?.aviso ?? null;
   // Pendientes vencidas (+24 h) primero; el resto conserva su orden.
   const ordenados = leads ? [...leads].sort((a, b) => Number(leadVencido(b)) - Number(leadVencido(a))) : leads;
+  // Formulario para registrar a mano clientes que escribieron por WhatsApp o Messenger.
+  const [mostrarFormularioManual, setMostrarFormularioManual] = useState(false);
+  const [mensajeOk, setMensajeOk] = useState<string | null>(null);
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          className="button-primary"
+          onClick={() => {
+            setMensajeOk(null);
+            setMostrarFormularioManual(true);
+          }}
+        >
+          <Plus size={14} /> Registrar solicitud manual
+        </button>
         <button className="button-ghost" onClick={reload}><RefreshCw size={14} /> Actualizar</button>
       </div>
+      {mostrarFormularioManual && (
+        <FormularioSolicitudManual
+          onCerrar={() => setMostrarFormularioManual(false)}
+          onGuardado={() => {
+            setMostrarFormularioManual(false);
+            setMensajeOk('Solicitud registrada');
+            reload();
+          }}
+        />
+      )}
+      {mensajeOk && (
+        <p className="form-success" role="status">{mensajeOk}</p>
+      )}
       <AvisoError mensaje={err} operador />
       <AvisoError
         mensaje={avisoNegocios ? `No se pudieron cargar los datos del negocio: ${avisoNegocios}` : null}
@@ -1630,7 +1655,11 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
       )}
       {ordenados?.map((l) => {
         const estado = LEAD_ESTADO[l.status] ?? LEAD_ESTADO.pending;
-        const negocio = l.business?.title || l.business?.name || 'Negocio no encontrado';
+        // Una solicitud manual puede no tener casa: se avisa en vez de romper la tarjeta.
+        const casaId = (l.business_id ?? null) as string | null;
+        const negocio = casaId
+          ? l.business?.title || l.business?.name || 'Negocio no encontrado'
+          : 'Sin casa asignada';
         const anfitrion = String(l.business?.host_name ?? '').trim();
         const telefono = String(l.business?.phone ?? '').trim();
         const vencido = leadVencido(l);
@@ -1640,13 +1669,16 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
               <div>
                 <h2 className="font-extrabold text-azul">{l.tourist_name || 'Visitante'}</h2>
                 <p className="text-sm font-semibold text-tinta/80">{negocio}</p>
-                <p className="text-[11px] text-tinta/40">ID: {l.business_id}</p>
+                {casaId && <p className="text-[11px] text-tinta/40">ID: {casaId}</p>}
                 <p className="text-xs text-tinta/55">
                   {new Date(l.created_at).toLocaleString('es-ES')} · {tiempoTranscurrido(l.created_at)}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`badge ${estado.badge}`}>{estado.label}</span>
+                {l.source === 'whatsapp_manual' && (
+                  <span className="badge badge-neutral">Manual (WhatsApp)</span>
+                )}
                 {l.status === 'pending' && (
                   vencido
                     ? <span className="badge badge-red">Sin respuesta +24 h</span>
@@ -1674,7 +1706,11 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
               </p>
               <p>
                 Email:{' '}
-                <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a>
+                {l.tourist_email === 'no-informado' ? (
+                  'Sin correo'
+                ) : (
+                  <a className="text-link" href={`mailto:${l.tourist_email}`}>{l.tourist_email}</a>
+                )}
               </p>
               {l.source && (
                 <p>
@@ -1739,6 +1775,231 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
           </article>
         );
       })}
+    </div>
+  );
+}
+
+/* ---------------- Registrar solicitud manual ---------------- */
+
+/**
+ * Formulario para registrar clientes que escribieron por WhatsApp o Messenger.
+ * Solo añade: nombre y WhatsApp son obligatorios; el resto es opcional.
+ */
+function FormularioSolicitudManual({
+  onCerrar,
+  onGuardado,
+}: {
+  onCerrar: () => void;
+  onGuardado: () => void;
+}) {
+  const [casas, setCasas] = useState<Business[] | null>(null);
+  const [nombre, setNombre] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [casaId, setCasaId] = useState('');
+  const [llegada, setLlegada] = useState('');
+  const [salida, setSalida] = useState('');
+  const [huespedes, setHuespedes] = useState('');
+  const [presupuesto, setPresupuesto] = useState('');
+  const [notas, setNotas] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  // Casas de alojamiento ya cargadas en Admin, con su título visible.
+  useEffect(() => {
+    let vivo = true;
+    adminListAllBusinesses()
+      .then((lista) => {
+        if (!vivo) return;
+        setCasas(lista.filter((b) => b.service_type === 'alojamiento'));
+      })
+      .catch(() => {
+        if (vivo) setCasas([]);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!nombre.trim()) {
+      setError('Escribe el nombre del cliente.');
+      return;
+    }
+    if (!whatsapp.trim()) {
+      setError('Escribe el WhatsApp del cliente con código de país.');
+      return;
+    }
+    const huespedesTexto = huespedes.trim();
+    if (huespedesTexto !== '') {
+      const n = Number(huespedesTexto);
+      if (!Number.isInteger(n) || n < 1) {
+        setError('Los huéspedes deben ser un número entero mayor que 0.');
+        return;
+      }
+    }
+    setGuardando(true);
+    try {
+      await adminCrearLeadManual({
+        nombre,
+        whatsapp,
+        correo,
+        casaId,
+        llegada,
+        salida,
+        huespedes,
+        presupuesto,
+        notas,
+      });
+      setGuardando(false);
+      onGuardado();
+    } catch (err) {
+      setGuardando(false);
+      setError(err instanceof Error ? err.message : 'No se pudo registrar la solicitud.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
+      <div className="my-6 w-full max-w-2xl rounded-lg bg-white p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-azul">Registrar solicitud manual</h2>
+            <p className="mt-1 text-sm text-tinta/65">
+              Para clientes que escribieron por WhatsApp o Messenger.
+            </p>
+          </div>
+          <button type="button" className="button-ghost !text-xs !py-1 !px-2.5" onClick={onCerrar}>
+            Cerrar
+          </button>
+        </div>
+
+        <form onSubmit={enviar} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="sm:col-span-2">
+            <span className="field-label">Nombre del cliente</span>
+            <input
+              className="field-input"
+              type="text"
+              required
+              maxLength={120}
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span className="field-label">WhatsApp del cliente</span>
+            <input
+              className="field-input"
+              type="tel"
+              required
+              maxLength={40}
+              placeholder="Ej. +53 5 1234567"
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span className="field-label">Correo (opcional)</span>
+            <input
+              className="field-input"
+              type="email"
+              maxLength={160}
+              value={correo}
+              onChange={(e) => setCorreo(e.target.value)}
+            />
+          </label>
+
+          <label className="sm:col-span-2">
+            <span className="field-label">Casa (opcional)</span>
+            <select
+              className="field-input"
+              value={casaId}
+              onChange={(e) => setCasaId(e.target.value)}
+            >
+              <option value="">Sin casa todavía</option>
+              {(casas ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title || c.name || c.id}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span className="field-label">Llegada (opcional)</span>
+            <input
+              className="field-input"
+              type="date"
+              value={llegada}
+              onChange={(e) => setLlegada(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span className="field-label">Salida (opcional)</span>
+            <input
+              className="field-input"
+              type="date"
+              value={salida}
+              onChange={(e) => setSalida(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span className="field-label">Huéspedes (opcional)</span>
+            <input
+              className="field-input"
+              type="number"
+              min={1}
+              step={1}
+              value={huespedes}
+              onChange={(e) => setHuespedes(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span className="field-label">Presupuesto (opcional)</span>
+            <input
+              className="field-input"
+              type="text"
+              maxLength={80}
+              placeholder="Ej. 40 USD por noche"
+              value={presupuesto}
+              onChange={(e) => setPresupuesto(e.target.value)}
+            />
+          </label>
+
+          <label className="sm:col-span-2">
+            <span className="field-label">Notas del mensaje (opcional)</span>
+            <textarea
+              className="field-input"
+              rows={4}
+              maxLength={1000}
+              value={notas}
+              onChange={(e) => setNotas(e.target.value)}
+            />
+          </label>
+
+          {error && (
+            <p className="sm:col-span-2 text-sm font-semibold text-terracota-700" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="sm:col-span-2 flex flex-wrap gap-2">
+            <button type="submit" className="button-primary" disabled={guardando}>
+              {guardando ? 'Guardando…' : 'Guardar solicitud'}
+            </button>
+            <button type="button" className="button-ghost" onClick={onCerrar}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

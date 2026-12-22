@@ -249,6 +249,50 @@ export async function adminAutorizarLead(leadId: string, authorize: boolean): Pr
   if (data !== true) throw new Error('No se pudo actualizar la autorización de la solicitud.');
 }
 
+/** Datos de una solicitud que el administrador registra a mano (WhatsApp o Messenger). */
+export interface NuevaSolicitudManual {
+  nombre: string;
+  whatsapp: string;
+  correo: string;
+  casaId: string;
+  llegada: string;
+  salida: string;
+  huespedes: string;
+  presupuesto: string;
+  notas: string;
+}
+
+/**
+ * Registra una solicitud que llegó por WhatsApp o Messenger (solo admin).
+ *
+ * Los campos vacíos se envían como `null` para que la base no guarde texto vacío.
+ */
+export async function adminCrearLeadManual(datos: NuevaSolicitudManual): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const texto = (v: string): string | null => {
+    const limpio = v.trim();
+    return limpio === '' ? null : limpio;
+  };
+  const huespedesTexto = datos.huespedes.trim();
+  const huespedes = huespedesTexto === '' ? null : Math.round(Number(huespedesTexto));
+
+  const { error } = await supabase.rpc('admin_create_manual_lead', {
+    p_name: texto(datos.nombre),
+    p_phone: texto(datos.whatsapp),
+    p_email: texto(datos.correo),
+    p_business_id: texto(datos.casaId),
+    p_check_in: texto(datos.llegada),
+    p_check_out: texto(datos.salida),
+    p_guests: huespedes,
+    p_budget: texto(datos.presupuesto),
+    p_message: texto(datos.notas),
+  });
+  if (error) {
+    console.error('[leads] Error registrando la solicitud manual:', error);
+    throw new Error(error.message);
+  }
+}
+
 /** Solicitudes de un conjunto de casas (panel de agencia). */
 export async function listarLeadsDeNegocios(businessIds: string[]): Promise<Lead[]> {
   if (businessIds.length === 0) return [];
