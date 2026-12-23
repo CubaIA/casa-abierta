@@ -44,6 +44,7 @@ import { BusinessForm } from './Anfitrion';
 import { AdminLayout, type AdminTabItem } from '@/components/AdminLayout';
 import { actualizarEstadoLead, adminAutorizarLead, adminCrearLeadManual, listarTodosLosLeads, type LeadsAdminResultado } from '@/lib/leads';
 import { BotonChatLead } from '@/components/BotonChatLead';
+import { SITE_URL } from '@/lib/site';
 import { actualizarEstadoPartner, listarPartners, type Partner, type PartnerStatus } from '@/lib/partners';
 
 type Tab = 'businesses' | 'users' | 'requests' | 'leads' | 'reviews' | 'reports' | 'messages' | 'partners' | 'photos';
@@ -1597,6 +1598,64 @@ function BotonCopiarConfirmacion({ leadId }: { leadId: string }) {
   );
 }
 
+/** Mensaje de WhatsApp para pedir al anfitrión que responda su disponibilidad. */
+function mensajeParaAnfitrion(titulo: string, l: Lead): string {
+  const casa = titulo.trim();
+  const llegada = String(l.check_in ?? '').trim();
+  const salida = String(l.check_out ?? '').trim();
+  const huespedes =
+    typeof l.guests === 'number' && Number.isFinite(l.guests) && l.guests > 0 ? l.guests : null;
+  const token = String(l.host_token ?? '').trim();
+
+  let texto = 'Hola, tenemos una solicitud';
+  if (casa) texto += ` para ${casa}`;
+  if (llegada && salida) texto += ` del ${llegada} al ${salida}`;
+  else if (llegada) texto += ` con llegada el ${llegada}`;
+  else if (salida) texto += ` hasta el ${salida}`;
+  if (huespedes !== null) texto += ` para ${huespedes} personas`;
+  texto += '. ¿Tienes disponibilidad?';
+  if (token) texto += ` Responde con un toque: ${SITE_URL}/disponibilidad/${token}`;
+  return texto;
+}
+
+/** Copia al portapapeles el mensaje para el anfitrión. */
+function BotonCopiarMensajeAnfitrion({ mensaje }: { mensaje: string }) {
+  const [estado, setEstado] = useState<'inicial' | 'copiado' | 'error'>('inicial');
+
+  async function copiar() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(mensaje);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = mensaje;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        if (!ok) throw new Error('copy');
+      }
+      setEstado('copiado');
+    } catch {
+      setEstado('error');
+    }
+    window.setTimeout(() => setEstado('inicial'), 2200);
+  }
+
+  return (
+    <button type="button" className="button-ghost !text-xs !py-1 !px-2.5" onClick={copiar}>
+      <MessageSquare size={14} aria-hidden />{' '}
+      {estado === 'copiado'
+        ? 'Mensaje copiado'
+        : estado === 'error'
+          ? 'No se pudo copiar'
+          : 'Copiar mensaje para el anfitrión'}
+    </button>
+  );
+}
+
 /**
  * Todas las solicitudes de reserva de la plataforma.
  *
@@ -1662,6 +1721,7 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
           : 'Sin casa asignada';
         const anfitrion = String(l.business?.host_name ?? '').trim();
         const telefono = String(l.business?.phone ?? '').trim();
+        const tituloCasa = String(l.business?.title || l.business?.name || '').trim();
         const vencido = leadVencido(l);
         return (
           <article key={l.id} className="panel !p-4">
@@ -1772,6 +1832,21 @@ function LeadsTab({ onError }: { onError: (m: string | null) => void }) {
                 {l.host_authorized_at ? 'Quitar autorización' : 'Autorizar para anfitrión'}
               </button>
             </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <BotonCopiarMensajeAnfitrion mensaje={mensajeParaAnfitrion(tituloCasa, l)} />
+            </div>
+            <p className="mt-2 text-xs text-tinta/70">
+              <strong>Respuesta del anfitrión:</strong>{' '}
+              {l.host_response === 'yes' ? 'Sí' : l.host_response === 'no' ? 'No' : 'Sin respuesta'}
+              {l.host_responded_at && (
+                <>
+                  {' · '}
+                  {Number.isNaN(new Date(l.host_responded_at).getTime())
+                    ? l.host_responded_at
+                    : new Date(l.host_responded_at).toLocaleString('es-ES')}
+                </>
+              )}
+            </p>
           </article>
         );
       })}

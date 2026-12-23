@@ -164,6 +164,12 @@ export interface Lead {
   arrival_info?: string | null;
   /** Autorización del administrador para ver datos del viajero (null = no autorizada). */
   host_authorized_at?: string | null;
+  /** Enlace público para que el anfitrión responda disponibilidad. */
+  host_token?: string | null;
+  /** Respuesta del anfitrión: 'yes', 'no' o null si aún no respondió. */
+  host_response?: 'yes' | 'no' | null;
+  /** Fecha de la respuesta del anfitrión. */
+  host_responded_at?: string | null;
   status: LeadStatus;
   /** Negocio de la solicitud cuando la consulta lo trae con `businesses(...)`.
    *  `host_name` y `phone` se leen solo en el panel de administración. */
